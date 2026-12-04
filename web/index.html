@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI Video Studio</title>
+<title>UltraVideo</title>
 <meta name="theme-color" content="#b4432b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Video Studio">
+<meta name="apple-mobile-web-app-title" content="UltraVideo">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -94,7 +94,7 @@
 <body>
 <header>
   <img src="icons/icon-192.png" alt="">
-  <h1>Universal AI Video Studio<small>One idea. Unlimited creative possibilities.</small></h1>
+  <h1>UltraVideo<small>One idea. Unlimited creative possibilities.</small></h1>
   <button id="homeBtn" class="hidden">My videos</button>
 </header>
 
@@ -378,7 +378,7 @@ $("editBtn").onclick = () => {
 $("shareBtn").onclick = async () => {
   try {
     const blob = await (await fetch(fileUrl(P.final))).blob();
-    const file = new File([blob], "ai-video-studio.mp4", { type: "video/mp4" });
+    const file = new File([blob], "ultravideo.mp4", { type: "video/mp4" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: P.title });
   } catch {}
 };

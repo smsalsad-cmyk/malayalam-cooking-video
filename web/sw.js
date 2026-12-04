@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. API calls and videos always go to the network.
-const CACHE = "videostudio-v3";
+const CACHE = "ultravideo-v4";
 const SHELL = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

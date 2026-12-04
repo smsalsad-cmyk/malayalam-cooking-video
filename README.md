@@ -1,4 +1,4 @@
-# Universal AI Video Studio
+# UltraVideo
 
 **One idea. Unlimited creative possibilities.**
 
@@ -55,10 +55,10 @@ Mac/Linux: install Python and ffmpeg, then run `./start-server.sh` (see the comm
 
 ## Step 2: install the app on your Android phone
 
-1. Open the repo's **Releases** page on the phone and download `VideoStudio.apk`
+1. Open the repo's **Releases** page on the phone and download `UltraVideo.apk`
    (each change also builds the APK under **Actions → Build Android APK → Artifacts**).
 2. Open the file. If Android asks, allow **Install unknown apps** for your browser or Files app.
-3. Open **Video Studio** (if you have the old Cook Video app, you can uninstall it; the new app installs separately), type the server address, then the password.
+3. Open **UltraVideo** (if you have the old Cook Video app, you can uninstall it; the new app installs separately), type the server address, then the password.
 
 ## Step 3: make a video
 

@@ -1,4 +1,4 @@
-"""Universal AI Video Studio server: a JSON API plus the phone app (web/), used by the Android app too.
+"""UltraVideo server: a JSON API plus the phone app (web/), used by the Android app too.
 
 Run locally:   uvicorn server:app --host 0.0.0.0 --port 8000
 API keys stay on this server. The app asks for APP_PASSWORD before it does anything.
@@ -24,7 +24,7 @@ from videogen.project import Project
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
-app = FastAPI(title="Universal AI Video Studio", docs_url=None, redoc_url=None)
+app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
 
 
 # ---- password ---------------------------------------------------------------
@@ -125,7 +125,7 @@ class EditRequest(BaseModel):
 @app.get("/api/info")
 def info() -> dict:
     return {
-        "name": "Universal AI Video Studio",
+        "name": "UltraVideo",
         "mock": config.mock_mode(),
         "password_set": bool(os.getenv("APP_PASSWORD")),
         "missing_keys": config.missing_keys(),
@@ -257,7 +257,7 @@ def project_file(pid: str, name: str, key: str = Query(...), download: bool = Fa
     media = {".mp4": "video/mp4", ".srt": "application/x-subrip", ".png": "image/png",
              ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
              ".mp3": "audio/mpeg"}.get(path.suffix.lower(), "application/octet-stream")
-    filename = f"ai-video-studio-{p.id[:6]}{path.suffix}" if download else None
+    filename = f"ultravideo-{p.id[:6]}{path.suffix}" if download else None
     return FileResponse(path, media_type=media, filename=filename,
                         content_disposition_type="attachment" if download else "inline")
 

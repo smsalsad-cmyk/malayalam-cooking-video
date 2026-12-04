@@ -1,11 +1,11 @@
 @echo off
 setlocal
-title AI Video Studio server
+title UltraVideo server
 REM Double-click this file. It checks everything, installs what it can, then starts the server.
 cd /d "%~dp0"
 
 echo ==================================================
-echo   Universal AI Video Studio server
+echo   UltraVideo server
 echo ==================================================
 echo.
 

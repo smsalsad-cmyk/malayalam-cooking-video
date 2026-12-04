@@ -36,8 +36,8 @@ def test_wrong_password_is_refused():
 
 
 def test_app_page_and_manifest_are_served():
-    assert "Universal AI Video Studio" in client.get("/").text
-    assert client.get("/manifest.json").json()["short_name"] == "Video Studio"
+    assert "UltraVideo" in client.get("/").text
+    assert client.get("/manifest.json").json()["short_name"] == "UltraVideo"
 
 
 def test_scene_by_scene_edit_and_files():

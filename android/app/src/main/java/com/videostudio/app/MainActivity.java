@@ -34,7 +34,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Universal AI Video Studio: a small Android shell around the studio server.
+ * UltraVideo: a small Android shell around the studio server.
  * First start: asks for the server address (your PC on Wi-Fi, or a cloud server).
  * Then it shows the app from that server and saves finished videos to the phone.
  */
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(Color.parseColor("#FBF7F2"));
 
         TextView title = new TextView(this);
-        title.setText("Universal AI Video Studio");
+        title.setText("UltraVideo");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.parseColor("#2A211C"));
