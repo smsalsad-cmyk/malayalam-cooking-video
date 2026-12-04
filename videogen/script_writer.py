@@ -20,6 +20,10 @@ class Scene(BaseModel):
         description="English description of what the camera shows in this shot, for an AI video model."
     )
     narration: str = Field(description="What the voiceover says during this shot.")
+    search_terms: str = Field(
+        default="",
+        description="2 to 4 simple English words to find a matching real stock video, e.g. 'frying onions pan'.",
+    )
 
 
 class CookingScript(BaseModel):
@@ -42,6 +46,9 @@ Write the video as a list of scenes. For each scene:
 - narration: what the voice says during that shot, in {lang}. One or two short sentences
   that a person can say in about {scene_seconds} seconds. Mention quantities and times
   where they matter. Do not repeat the visual description word for word.
+- search_terms: 2 to 4 simple English words to find a real stock video of this shot,
+  for example "chopping onions", "frying spices pan", "pouring coconut milk", "rice curry plate".
+  Use common words that stock sites have, not rare dish names.
 
 The first scene shows the finished dish and says what we are making. The last scene shows
 the dish served and ends with a short friendly line.
@@ -53,8 +60,9 @@ def write_script(
     narration_lang: str = "ml",
     target_seconds: int = 60,
     scene_seconds: int = 7,
+    mode: str = "paid",
 ) -> CookingScript:
-    """Ask Claude for a structured cooking script."""
+    """Ask Claude (paid mode) or Gemini (free mode) for a structured cooking script."""
     if narration_lang not in LANG_NAMES:
         raise ValueError(f"narration_lang must be one of {list(LANG_NAMES)}")
 
@@ -62,15 +70,18 @@ def write_script(
         return _mock_script(user_prompt, narration_lang)
 
     n_scenes = max(3, round(target_seconds / scene_seconds))
+    system = SYSTEM_PROMPT.format(
+        lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes
+    )
+    if mode == "free":
+        return _gemini_script(user_prompt, system)
     client = anthropic.Anthropic()
     response = client.messages.parse(
         model=config.CLAUDE_MODEL,
         max_tokens=16000,
         thinking={"type": "adaptive"},
         output_config={"effort": "medium"},
-        system=SYSTEM_PROMPT.format(
-            lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes
-        ),
+        system=system,
         messages=[{"role": "user", "content": user_prompt}],
         output_format=CookingScript,
     )
@@ -79,6 +90,33 @@ def write_script(
     if response.stop_reason == "max_tokens" or response.parsed_output is None:
         raise RuntimeError("The script came back incomplete. Please try again with a shorter video.")
     return response.parsed_output
+
+
+def _gemini_script(user_prompt: str, system: str) -> CookingScript:
+    """Free mode: Google Gemini free tier with a JSON schema."""
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client()  # reads GEMINI_API_KEY
+    try:
+        response = client.models.generate_content(
+            model=config.GEMINI_MODEL,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                response_mime_type="application/json",
+                response_schema=CookingScript,
+            ),
+        )
+    except Exception as e:
+        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            raise RuntimeError("Gemini free limit reached. Please wait a minute (or until tomorrow) and try again.") from e
+        raise
+    if isinstance(response.parsed, CookingScript):
+        return response.parsed
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty script. Please change the prompt and try again.")
+    return CookingScript.model_validate_json(response.text)
 
 
 def _mock_script(user_prompt: str, narration_lang: str) -> CookingScript:
@@ -108,5 +146,6 @@ def _mock_script(user_prompt: str, narration_lang: str) -> CookingScript:
     return CookingScript(
         title=title,
         title_en="Kerala Chicken Curry",
-        scenes=[Scene(visual_prompt=v, narration=n) for v, n in zip(shots, lines)],
+        scenes=[Scene(visual_prompt=v, narration=n, search_terms=t)
+                for v, n, t in zip(shots, lines, ["chicken curry", "chopping onions", "cooking curry pan", "rice curry"])],
     )

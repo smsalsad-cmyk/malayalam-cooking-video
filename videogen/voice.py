@@ -14,11 +14,13 @@ from . import config
 LANGUAGE_CODES = {"ml": "ml-IN", "en": "en-IN"}
 
 
-def speak(text: str, narration_lang: str, out_path: Path) -> Path:
-    """Write the narration for one scene to a WAV file."""
+def speak(text: str, narration_lang: str, out_path: Path, mode: str = "paid") -> Path:
+    """Write the narration for one scene to an audio file (WAV for Sarvam, MP3 for Edge)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if config.mock_mode():
         return _mock_voice(text, out_path)
+    if mode == "free":
+        return _edge_voice(text, narration_lang, out_path.with_suffix(".mp3"))
 
     response = requests.post(
         config.SARVAM_TTS_URL,
@@ -40,6 +42,19 @@ def speak(text: str, narration_lang: str, out_path: Path) -> Path:
     if not audios:
         raise RuntimeError("Sarvam returned no audio.")
     out_path.write_bytes(base64.b64decode(audios[0]))
+    return out_path
+
+
+def _edge_voice(text: str, narration_lang: str, out_path: Path) -> Path:
+    """Free mode: Microsoft Edge neural voices (Malayalam: Sobhana / Midhun)."""
+    import edge_tts
+
+    try:
+        edge_tts.Communicate(text, config.EDGE_VOICES[narration_lang]).save_sync(str(out_path))
+    except Exception as e:
+        raise RuntimeError(f"Free voice failed (check the internet connection): {e}") from e
+    if not out_path.exists() or out_path.stat().st_size == 0:
+        raise RuntimeError("Free voice returned no audio. Please try again.")
     return out_path
 
 

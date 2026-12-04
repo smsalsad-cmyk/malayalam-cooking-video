@@ -49,6 +49,7 @@
   .seg { display: flex; gap: 6px; background: var(--soft); padding: 4px; border-radius: 12px; }
   .seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
     padding: 10px 4px; border-radius: 9px; cursor: pointer; }
+  .seg button small { font-size: 12px; color: var(--muted); font-weight: 400; }
   .seg button[aria-pressed="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .row { margin-top: 14px; }
   input[type=range] { width: 100%; accent-color: var(--brand); }
@@ -93,6 +94,13 @@
 <!-- Step 1: idea -->
 <section id="create" class="hidden">
   <div class="card">
+    <div id="modeRow" style="margin-bottom:14px">
+      <label class="title">Video type</label>
+      <div class="seg" data-name="mode" id="modeSeg">
+        <button data-v="free" aria-pressed="true">Free<br><small>real stock videos</small></button>
+        <button data-v="paid" aria-pressed="false">Best<br><small>AI video, paid</small></button>
+      </div>
+    </div>
     <label class="title" for="prompt">What should the video show?</label>
     <textarea id="prompt" placeholder="ഉദാ: നാടൻ ചിക്കൻ കറി ഉണ്ടാക്കുന്ന വിധം&#10;e.g. Kerala fish curry with coconut milk"></textarea>
     <div class="row">
@@ -153,6 +161,7 @@
     <button class="btn secondary" id="shareBtn">Share</button>
     <a class="btn secondary" id="srt" download="cooking-video.srt">Download subtitles (.srt)</a>
     <button class="btn secondary" id="newBtn">Make another video</button>
+    <p class="muted hidden" id="pexelsCredit" style="text-align:center">Stock videos provided by <a href="https://www.pexels.com" style="color:var(--muted)">Pexels</a></p>
     <p class="muted inApp hidden" style="text-align:center">Videos are saved in your phone's Movies folder.</p>
   </div>
 </section>
@@ -171,6 +180,7 @@ const store = {
 let password = store.get("pw") || "";
 let script = null;
 let lastLang = "ml";
+let lastMode = "free";
 const inApp = /CookVideoApp/.test(navigator.userAgent) && window.CookVideoApp;
 if (inApp) {
   document.querySelectorAll(".inApp").forEach((e) => e.classList.remove("hidden"));
@@ -201,9 +211,12 @@ async function api(path, opts = {}) {
 
 async function updateCost() {
   const s = +$("secs").value; $("secsVal").textContent = s;
-  try { const d = await (await fetch(`api/estimate?seconds=${s}`)).json(); $("cost").textContent = `Estimated cost: about $${d.usd.toFixed(2)}`; } catch {}
+  const mode = segValue("mode");
+  if (mode === "free") { $("cost").textContent = "Cost: free ($0)"; return; }
+  try { const d = await (await fetch(`api/estimate?seconds=${s}&mode=${mode}`)).json(); $("cost").textContent = `Estimated cost: about $${d.usd.toFixed(2)}`; } catch {}
 }
 $("secs").addEventListener("input", updateCost);
+$("modeSeg").addEventListener("click", () => setTimeout(updateCost, 0));
 
 $("loginBtn").onclick = async () => {
   password = $("pw").value; $("loginErr").textContent = "";
@@ -215,9 +228,9 @@ $("scriptBtn").onclick = async () => {
   const prompt = $("prompt").value.trim(); $("createErr").textContent = "";
   if (prompt.length < 2) { $("createErr").textContent = "Please type what the video should show."; return; }
   const btn = $("scriptBtn"); btn.disabled = true; btn.textContent = "Writing script…";
-  lastLang = segValue("lang");
+  lastLang = segValue("lang"); lastMode = segValue("mode");
   try {
-    script = await api("api/script", { method: "POST", body: JSON.stringify({ prompt, lang: lastLang, seconds: +$("secs").value }) });
+    script = await api("api/script", { method: "POST", body: JSON.stringify({ prompt, lang: lastLang, seconds: +$("secs").value, mode: lastMode }) });
     renderScript(); show("review");
   } catch (e) { $("createErr").textContent = e.message; }
   btn.disabled = false; btn.textContent = "1. Write script";
@@ -249,7 +262,7 @@ $("videoBtn").onclick = async () => {
   if (!script.scenes.length) { $("reviewErr").textContent = "The script needs at least one scene."; return; }
   try {
     const job = await api("api/videos", { method: "POST", body: JSON.stringify({
-      script, lang: lastLang, aspect: segValue("aspect"), subtitles: $("subs").checked }) });
+      script, lang: lastLang, aspect: segValue("aspect"), subtitles: $("subs").checked, mode: lastMode }) });
     store.set("job", job.id); watch(job.id);
   } catch (e) { $("reviewErr").textContent = e.message; }
 };
@@ -272,6 +285,7 @@ function showResult(id) {
   const base = `api/videos/${id}/file?key=${encodeURIComponent(password)}`;
   $("player").src = base; $("dl").href = base; $("srt").href = `${base}&kind=srt`;
   $("srt").classList.toggle("hidden", !$("subs").checked);
+  $("pexelsCredit").classList.toggle("hidden", lastMode !== "free");
   $("shareBtn").classList.toggle("hidden", !!inApp || !navigator.canShare);
   $("shareBtn").onclick = async () => {
     try {
@@ -289,6 +303,13 @@ async function start() {
   try {
     const info = await (await fetch("api/info")).json();
     $("mockNote").classList.toggle("hidden", !info.mock);
+    // Show only the modes this server has keys for; preselect the default.
+    const modes = info.modes && info.modes.length ? info.modes : ["free"];
+    document.querySelectorAll("#modeSeg button").forEach((b) => {
+      b.classList.toggle("hidden", !modes.includes(b.dataset.v));
+      b.setAttribute("aria-pressed", b.dataset.v === (modes.includes(info.default_mode) ? info.default_mode : modes[0]));
+    });
+    $("modeRow").classList.toggle("hidden", modes.length < 2);
   } catch {}
   updateCost();
   const job = store.get("job");

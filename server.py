@@ -56,12 +56,12 @@ JOBS: dict[str, Job] = {}
 JOB_LOCK = threading.Lock()
 
 
-def _run_job(job: Job, script: CookingScript, lang: str, aspect: str, subtitles: bool) -> None:
+def _run_job(job: Job, script: CookingScript, lang: str, aspect: str, subtitles: bool, mode: str) -> None:
     def progress(msg: str, frac: float) -> None:
         job.message, job.progress = msg, frac
 
     try:
-        path = make_video(script, lang, aspect, subtitles, progress=progress)
+        path = make_video(script, lang, aspect, subtitles, progress=progress, mode=mode)
         job.video_path, job.status, job.message, job.progress = str(path), "done", "Done", 1.0
     except Exception as e:  # report any API or ffmpeg error to the phone
         job.status, job.message = "failed", str(e)[:500]
@@ -73,6 +73,7 @@ class ScriptRequest(BaseModel):
     prompt: str = Field(min_length=2, max_length=2000)
     lang: Literal["ml", "en"] = "ml"
     seconds: int = Field(default=60, ge=20, le=120)
+    mode: Literal["free", "paid"] = "free"
 
 
 class VideoRequest(BaseModel):
@@ -80,6 +81,7 @@ class VideoRequest(BaseModel):
     lang: Literal["ml", "en"] = "ml"
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     subtitles: bool = True
+    mode: Literal["free", "paid"] = "free"
 
 
 @app.get("/api/info")
@@ -88,7 +90,9 @@ def info() -> dict:
         "mock": config.mock_mode(),
         "price_per_second": config.VIDEO_PRICE_PER_SECOND,
         "password_set": bool(os.getenv("APP_PASSWORD")),
-        "missing_keys": config.missing_keys(),
+        "modes": config.available_modes(),
+        "default_mode": config.DEFAULT_MODE,
+        "missing_keys": {m: config.missing_keys(m) for m in config.MODES},
     }
 
 
@@ -98,22 +102,24 @@ def login() -> dict:
 
 
 @app.get("/api/estimate")
-def estimate(seconds: int = Query(60, ge=1, le=600)) -> dict:
-    return {"usd": estimate_cost(seconds)}
+def estimate(seconds: int = Query(60, ge=1, le=600), mode: Literal["free", "paid"] = "free") -> dict:
+    return {"usd": estimate_cost(seconds, mode)}
 
 
 @app.post("/api/script", dependencies=[Depends(require_password)])
 def make_script(req: ScriptRequest) -> CookingScript:
-    if missing := config.missing_keys():
-        raise HTTPException(500, f"Server is missing API keys: {', '.join(missing)}")
+    if missing := config.missing_keys(req.mode):
+        raise HTTPException(500, f"Server is missing API keys for this mode: {', '.join(missing)}")
     try:
-        return write_script(req.prompt, req.lang, req.seconds)
+        return write_script(req.prompt, req.lang, req.seconds, mode=req.mode)
     except Exception as e:
         raise HTTPException(502, str(e)[:500]) from e
 
 
 @app.post("/api/videos", dependencies=[Depends(require_password)])
 def start_video(req: VideoRequest) -> Job:
+    if missing := config.missing_keys(req.mode):
+        raise HTTPException(500, f"Server is missing API keys for this mode: {', '.join(missing)}")
     if not req.script.scenes:
         raise HTTPException(400, "The script has no scenes.")
     with JOB_LOCK:
@@ -121,7 +127,7 @@ def start_video(req: VideoRequest) -> Job:
             raise HTTPException(409, "A video is already being made. Please wait for it to finish.")
         job = Job(id=uuid.uuid4().hex)
         JOBS[job.id] = job
-    threading.Thread(target=_run_job, args=(job, req.script, req.lang, req.aspect, req.subtitles),
+    threading.Thread(target=_run_job, args=(job, req.script, req.lang, req.aspect, req.subtitles, req.mode),
                      daemon=True).start()
     return job
 

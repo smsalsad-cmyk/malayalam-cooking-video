@@ -29,6 +29,20 @@ SARVAM_MODEL = os.getenv("SARVAM_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "shubh")
 SARVAM_PACE = float(os.getenv("SARVAM_PACE", "1.0"))
 
+# ---- Free mode ----
+# Script: Google Gemini free tier (key from https://aistudio.google.com, no card needed)
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# Voice: Microsoft Edge neural voices (free, no key)
+EDGE_VOICES = {
+    "ml": os.getenv("EDGE_VOICE_ML", "ml-IN-SobhanaNeural"),  # or ml-IN-MidhunNeural (male)
+    "en": os.getenv("EDGE_VOICE_EN", "en-IN-NeerjaNeural"),   # or en-IN-PrabhatNeural (male)
+}
+# Clips: real stock cooking videos from Pexels (free key from https://www.pexels.com/api)
+PEXELS_SEARCH_URL = "https://api.pexels.com/v1/videos/search"
+
+MODES = ("free", "paid")
+DEFAULT_MODE = os.getenv("DEFAULT_MODE", "free")
+
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(ROOT / "output")))
 
 
@@ -37,9 +51,18 @@ def mock_mode() -> bool:
     return os.getenv("MOCK_MODE", "0") == "1"
 
 
-def missing_keys() -> list[str]:
-    """API keys still needed for a real run."""
+REQUIRED_KEYS = {
+    "free": ["GEMINI_API_KEY", "PEXELS_API_KEY"],
+    "paid": ["ANTHROPIC_API_KEY", "FAL_KEY", "SARVAM_API_KEY"],
+}
+
+
+def missing_keys(mode: str = "paid") -> list[str]:
+    """API keys still needed for a real run in this mode."""
     if mock_mode():
         return []
-    needed = ["ANTHROPIC_API_KEY", "FAL_KEY", "SARVAM_API_KEY"]
-    return [k for k in needed if not os.getenv(k)]
+    return [k for k in REQUIRED_KEYS[mode] if not os.getenv(k)]
+
+
+def available_modes() -> list[str]:
+    return [m for m in MODES if not missing_keys(m)]
