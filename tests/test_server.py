@@ -160,3 +160,10 @@ def test_version_matches_page_and_errors_are_readable():
     assert re.search(r'const APP_VERSION = "(\w+)"', page).group(1) == client.get("/api/info").json()["version"]
     r = client.post("/api/projects", headers=H, json={"prompt": "tea", "seconds": 60})
     assert r.status_code == 422 and isinstance(r.json()["detail"], str) and "seconds" in r.json()["detail"]
+
+
+def test_long_prompts_are_accepted():
+    long = "Kerala tea stall at dawn. " * 600   # about 15600 letters
+    assert client.post("/api/projects", headers=H, json={"prompt": long, "seconds": 5}).status_code == 200
+    r = client.post("/api/projects", headers=H, json={"prompt": "x" * 20001, "seconds": 5})
+    assert r.status_code == 422 and "20000" in r.json()["detail"]

@@ -25,7 +25,7 @@ from videogen.project import Project
 WEB_DIR = Path(__file__).resolve().parent / "web"
 # Must match APP_VERSION in web/index.html. The page is read from disk on every visit but the
 # server code only on start, so after unzipping an update the server must be restarted.
-APP_VERSION = "5"
+APP_VERSION = "6"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
@@ -120,7 +120,7 @@ def _check_keys() -> None:
 # ---- API --------------------------------------------------------------------
 
 class NewProject(BaseModel):
-    prompt: str = Field(min_length=2, max_length=2000)
+    prompt: str = Field(min_length=2, max_length=20000)
     lang: Literal["ml", "en"] = "ml"
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     seconds: int = Field(default=10, ge=1, le=20)
@@ -139,7 +139,7 @@ class SceneUpdate(BaseModel):
 
 
 class EditRequest(BaseModel):
-    instruction: str = Field(min_length=2, max_length=1000)
+    instruction: str = Field(min_length=2, max_length=20000)
 
 
 @app.get("/api/info")
@@ -323,7 +323,7 @@ def project_file(pid: str, name: str, key: str = Query(...), download: bool = Fa
 # ---- picture maker (on its own, not part of a video) ------------------------------
 
 class PictureRequest(BaseModel):
-    prompt: str = Field(min_length=2, max_length=1500)
+    prompt: str = Field(min_length=2, max_length=20000)
     aspect: Literal["9:16", "16:9", "1:1"] = "1:1"
     style: str = Field(default="", max_length=300)
     reference_desc: str = Field(default="", max_length=600)
