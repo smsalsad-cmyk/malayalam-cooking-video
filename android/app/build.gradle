@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.videostudio.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.videostudio.app"
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
+        versionName "1.0." + (System.getenv("APP_VERSION_CODE") ?: "1")
+    }
+
+    signingConfigs {
+        debug {
+            // Both signature types, so older installers (and WSA tools) accept the APK too.
+            enableV1Signing true
+            enableV2Signing true
+        }
+        // One fixed key, so every new APK installs over the old one as an update.
+        // The keystore file is locked with a password that is only in the
+        // ANDROID_KEYSTORE_PASSWORD GitHub secret, never in this repo.
+        sideload {
+            storeFile file("ultravideo.p12")
+            storeType "pkcs12"
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            keyAlias "ultravideo"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            enableV1Signing true
+            enableV2Signing true
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Fixed key when the password secret is set; otherwise a random debug key
+            // (then each new APK needs the old app uninstalled first).
+            def fixedKey = System.getenv("ANDROID_KEYSTORE_PASSWORD") && file("ultravideo.p12").exists()
+            signingConfig = fixedKey ? signingConfigs.sideload : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
