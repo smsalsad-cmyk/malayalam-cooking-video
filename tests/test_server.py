@@ -167,3 +167,22 @@ def test_long_prompts_are_accepted():
     assert client.post("/api/projects", headers=H, json={"prompt": long, "seconds": 5}).status_code == 200
     r = client.post("/api/projects", headers=H, json={"prompt": "x" * 10001, "seconds": 5})
     assert r.status_code == 422 and "10000" in r.json()["detail"]
+
+
+def test_voices_list_preview_and_change():
+    data = client.get("/api/voices", params={"lang": "en"}, headers=H).json()
+    names = [v["name"] for v in data["voices"]]
+    assert "en-US-AriaNeural" in names and "en-GB-RyanNeural" in names and not any(n.startswith("ml-") for n in names)
+    assert data["voices"][0]["locale"] == "en-IN"          # the language's home voices come first
+    assert "UK" in next(v["label"] for v in data["voices"] if v["name"] == "en-GB-RyanNeural")
+    r = client.get("/api/voices/preview", params={"name": "en-GB-RyanNeural", "lang": "en", "key": "test-pass"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
+    assert client.get("/api/voices/preview", params={"name": "../x", "lang": "en", "key": "test-pass"}).status_code == 400
+    assert client.get("/api/voices/preview", params={"name": "en-GB-RyanNeural", "lang": "en", "key": "no"}).status_code == 401
+
+    p = client.post("/api/projects", headers=H, json={"prompt": "tea", "lang": "en", "seconds": 5,
+                                                     "voice": "en-GB-RyanNeural"}).json()
+    assert p["voice"] == "en-GB-RyanNeural"
+    assert wait(client.post(f"/api/projects/{p['id']}/scenes/0/render", headers=H).json())["status"] == "done"
+    p = client.put(f"/api/projects/{p['id']}/voice", headers=H, json={"voice": "en-US-AriaNeural"}).json()
+    assert p["voice"] == "en-US-AriaNeural" and p["scenes"][0]["part"] is None   # will be made again

@@ -19,13 +19,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from videogen import config, llm, pictures, project
+from videogen import config, llm, pictures, project, voice
 from videogen.project import Project
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 # Must match APP_VERSION in web/index.html. The page is read from disk on every visit but the
 # server code only on start, so after unzipping an update the server must be restarted.
-APP_VERSION = "7"
+APP_VERSION = "8"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
@@ -129,6 +129,11 @@ class NewProject(BaseModel):
     style: str = Field(default="", max_length=300)
     reference_id: str = Field(default="", max_length=32)
     reference_desc: str = Field(default="", max_length=600)
+    voice: str = Field(default="", max_length=80)
+
+
+class VoiceRequest(BaseModel):
+    voice: str = Field(default="", max_length=80)
 
 
 class SceneUpdate(BaseModel):
@@ -171,7 +176,7 @@ def new_project(req: NewProject) -> Project:
     _check_keys()
     try:
         return project.create(req.prompt, req.lang, req.aspect, req.seconds, req.subtitles,
-                              req.source, req.style, req.reference_id, req.reference_desc)
+                              req.source, req.style, req.reference_id, req.reference_desc, req.voice)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:
@@ -214,6 +219,36 @@ async def change_reference(pid: str, file: UploadFile = File(...)) -> Project:
 def remove_reference(pid: str) -> Project:
     with project.lock():
         return project.set_reference(_project(pid), None)
+
+
+@app.get("/api/voices", dependencies=Auth)
+def voices(lang: Literal["ml", "en"] = "ml") -> dict:
+    try:
+        return {"default": voice.default_voice(lang), "voices": voice.list_voices(lang)}
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300]) from e
+
+
+@app.get("/api/voices/preview")
+def voice_preview(name: str, lang: Literal["ml", "en"], key: str = Query(...)):
+    # <audio> tags cannot send headers, so the password comes as ?key=
+    if not _password_ok(key):
+        raise HTTPException(401, "Wrong password")
+    try:
+        return FileResponse(voice.preview(name, lang), media_type="audio/mpeg")
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300]) from e
+
+
+@app.put("/api/projects/{pid}/voice", dependencies=Auth)
+def change_voice(pid: str, req: VoiceRequest) -> Project:
+    with project.lock():
+        try:
+            return project.set_voice(_project(pid), req.voice)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/projects/{pid}", dependencies=Auth)

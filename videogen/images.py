@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -31,26 +32,36 @@ def generate_image(prompt: str, aspect_ratio: str, out_path: Path, seed: int = 4
 
     w, h = GEN_SIZES[aspect_ratio]
     q = urllib.parse.quote(full_prompt[:900], safe="")
-    params = {"width": w, "height": h, "seed": seed, "model": "flux", "nologo": "true"}
+    small = {"width": w * 3 // 4 // 8 * 8, "height": h * 3 // 4 // 8 * 8}
     key = os.getenv("POLLINATIONS_KEY", "")
+    base = {"seed": seed, "nologo": "true"}
+    # Several tries: with the key, without the key, then smaller and with the default model.
     attempts = []
     if key:
-        attempts.append((f"https://gen.pollinations.ai/image/{q}", {"Authorization": f"Bearer {key}"}))
-    attempts.append((f"https://image.pollinations.ai/prompt/{q}", {}))
+        attempts.append((f"https://gen.pollinations.ai/image/{q}", {"Authorization": f"Bearer {key}"},
+                         {**base, "width": w, "height": h, "model": "flux"}))
+    attempts.append((f"https://image.pollinations.ai/prompt/{q}", {}, {**base, "width": w, "height": h, "model": "flux"}))
+    if key:
+        attempts.append((f"https://gen.pollinations.ai/image/{q}", {"Authorization": f"Bearer {key}"}, {**base, **small}))
+    attempts.append((f"https://image.pollinations.ai/prompt/{q}", {}, {**base, **small}))
 
-    last_error = ""
-    for url, headers in attempts:
+    errors = []
+    for n, (url, headers, params) in enumerate(attempts):
         try:
-            r = requests.get(url, params=params, headers=headers, timeout=180)
+            r = requests.get(url, params=params, headers=headers, timeout=120)
         except requests.RequestException as e:
-            last_error = str(e)
+            errors.append(f"{e.__class__.__name__}")
+            time.sleep(3)
             continue
-        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/") and r.content:
             out_path.write_bytes(r.content)
             return out_path
-        last_error = f"HTTP {r.status_code}: {r.text[:200]}"
+        errors.append(f"HTTP {r.status_code}")
+        if r.status_code in (429, 500, 502, 503, 504) and n < len(attempts) - 1:
+            time.sleep(min(15, int(r.headers.get("Retry-After", "5") or 5)))   # busy: wait a little
     hint = "" if key else " Tip: add a free POLLINATIONS_KEY in .env (from enter.pollinations.ai)."
-    raise RuntimeError(f"Picture could not be made ({last_error}).{hint}")
+    raise RuntimeError(f"Picture could not be made after {len(attempts)} tries ({', '.join(errors)}). "
+                       f"Pollinations may be busy: try again in a minute, or use a stock video or your photo.{hint}")
 
 
 def image_clip(image: Path, seconds: float, aspect_ratio: str, out_path: Path, motion: int = 0) -> Path:

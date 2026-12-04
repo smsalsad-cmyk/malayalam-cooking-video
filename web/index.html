@@ -40,6 +40,11 @@
     border: 1px solid var(--line); border-radius: 12px; padding: 12px;
   }
   textarea { min-height: 96px; resize: vertical; }
+  select { width: 100%; font: inherit; font-size: 15px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px; padding: 11px 10px; }
+  .voice-row { display: flex; gap: 8px; align-items: center; }
+  .voice-row select { flex: 1; min-width: 0; }
+  .voice-row .btn { width: auto; margin: 0; padding: 11px 14px; flex: none; }
   .seg { display: flex; gap: 6px; background: var(--soft); padding: 4px; border-radius: 12px; }
   .seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
     padding: 10px 4px; border-radius: 9px; cursor: pointer; }
@@ -135,6 +140,13 @@
       <div class="seg" data-name="lang">
         <button data-v="ml" aria-pressed="true">മലയാളം</button>
         <button data-v="en" aria-pressed="false">English</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="title" for="voiceSel">Voice</label>
+      <div class="voice-row">
+        <select id="voiceSel"><option value="">Default voice</option></select>
+        <button class="btn small secondary" id="voicePlay" type="button" aria-label="Listen to this voice">▶ Listen</button>
       </div>
     </div>
     <div class="row">
@@ -252,6 +264,14 @@
       </div>
     </div>
   </div>
+  <div class="card">
+    <label class="title" for="pVoiceSel">Voice</label>
+    <div class="voice-row">
+      <select id="pVoiceSel"><option value="">Default voice</option></select>
+      <button class="btn small secondary" id="pVoicePlay" type="button" aria-label="Listen to this voice">▶ Listen</button>
+    </div>
+    <button class="btn small secondary hidden" id="pVoiceUse" type="button">Use this voice (scenes are made again)</button>
+  </div>
   <div id="scenes"></div>
 
   <div class="card" id="finalCard">
@@ -290,7 +310,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const APP_VERSION = "7";   // must match APP_VERSION in server.py
+const APP_VERSION = "8";   // must match APP_VERSION in server.py
 // In the Android app, values are kept by the app itself (they survive a new server address).
 const appStore = window.VideoStudioApp && window.VideoStudioApp.getValue ? window.VideoStudioApp : null;
 const store = {
@@ -332,7 +352,41 @@ $("tabs").addEventListener("click", (e) => {
 });
 document.querySelectorAll("#home .seg").forEach((s) => bindSeg(s, () => {
   $("styleRow").style.display = segValue("source") === "image" ? "" : "none";
+  if (s.dataset.name === "lang") loadVoices($("voiceSel"), segValue("lang"), "");
 }));
+
+// ---- voices: every free voice for the language (all English accents), with a sample ----
+const voiceCache = {};
+async function loadVoices(sel, lang, current) {
+  sel.dataset.lang = lang;
+  try {
+    const data = voiceCache[lang] || (voiceCache[lang] = await api(`api/voices?lang=${lang}`));
+    if (sel.dataset.lang !== lang) return;
+    const groups = {};
+    for (const v of data.voices) (groups[v.locale] = groups[v.locale] || []).push(v);
+    sel.innerHTML = Object.entries(groups).map(([loc, vs]) =>
+      `<optgroup label="${esc(loc)}">` + vs.map((v) => `<option value="${esc(v.name)}">${esc(v.label)}</option>`).join("") + "</optgroup>").join("");
+    sel.value = current || data.default;
+    if (!sel.value && sel.options.length) sel.selectedIndex = 0;
+  } catch (e) {
+    sel.innerHTML = '<option value="">Default voice (list not available)</option>';
+  }
+}
+let previewAudio = null;
+function playVoice(sel) {
+  if (!sel.value) return;
+  if (previewAudio) previewAudio.pause();
+  previewAudio = new Audio(`api/voices/preview?name=${encodeURIComponent(sel.value)}&lang=${sel.dataset.lang}&key=${encodeURIComponent(password)}`);
+  previewAudio.play().catch(() => alertBox("Could not play this voice. Check the PC's internet connection."));
+}
+$("voicePlay").onclick = () => playVoice($("voiceSel"));
+$("pVoicePlay").onclick = () => playVoice($("pVoiceSel"));
+$("pVoiceSel").onchange = () => $("pVoiceUse").classList.toggle("hidden", $("pVoiceSel").value === $("pVoiceSel").dataset.def);
+$("pVoiceUse").onclick = async () => {
+  if (busy) return;
+  try { P = await api(`api/projects/${P.id}/voice`, { method: "PUT", body: JSON.stringify({ voice: $("pVoiceSel").value }) }); renderProject(); }
+  catch (e) { alertBox(e.message); }
+};
 // Long prompts are fine (up to 10000 letters); show how much is used.
 for (const id of ["prompt", "picPrompt", "editText", "picEdit"]) {
   const box = $(id), c = document.createElement("div");
@@ -369,6 +423,7 @@ $("homeBtn").onclick = () => { store.del("project"); goHome(); };
 
 async function goHome() {
   show("home");
+  if (!$("voiceSel").dataset.lang) loadVoices($("voiceSel"), segValue("lang"), "");
   try {
     const items = await api("api/projects");
     $("recent").innerHTML = items.length ? items.map((p) =>
@@ -386,7 +441,8 @@ $("scriptBtn").onclick = async () => {
     P = await api("api/projects", { method: "POST", body: JSON.stringify({
       prompt, lang: segValue("lang"), aspect: segValue("aspect"), seconds: +$("secs").value,
       subtitles: $("subs").checked, source: segValue("source"), style: $("style").value.trim(),
-      reference_id: homeRef ? homeRef.id : "", reference_desc: homeRef ? homeRef.description : "" }) });
+      reference_id: homeRef ? homeRef.id : "", reference_desc: homeRef ? homeRef.description : "",
+      voice: $("voiceSel").value }) });
     store.set("project", P.id); $("prompt").value = ""; setHomeRef(null); renderProject(); show("proj"); window.scrollTo(0, 0);
   } catch (e) { $("homeErr").textContent = e.message; }
   btn.disabled = false; btn.textContent = "Write script";
@@ -403,6 +459,13 @@ const ratioClass = () => ({ "9:16": "r916", "16:9": "r169", "1:1": "r11" }[P.asp
 function renderProject() {
   $("pTitle").textContent = P.title;
   renderRef();
+  if ($("pVoiceSel").dataset.pid !== P.id + P.voice) {
+    $("pVoiceSel").dataset.pid = P.id + P.voice;
+    loadVoices($("pVoiceSel"), P.lang, P.voice).then(() => {
+      $("pVoiceSel").dataset.def = $("pVoiceSel").value;
+      $("pVoiceUse").classList.add("hidden");
+    });
+  }
   const done = P.scenes.filter((s) => s.part).length;
   $("pStatus").textContent = `${P.aspect} · ${done} of ${P.scenes.length} scenes made` + (P.writer ? ` · Script by ${P.writer}` : "");
   const box = $("scenes"); box.innerHTML = "";

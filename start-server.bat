@@ -26,13 +26,15 @@ where ffmpeg >nul 2>nul
 if errorlevel 1 goto noffmpeg
 echo [OK] ffmpeg found.
 
-REM ---- 3. Python packages (first time only) ----
+REM ---- 3. Python packages ----
 if not exist ".venv\Scripts\python.exe" (
     echo [..] First time setup: installing packages. This takes 1 to 3 minutes...
     python -m venv .venv || goto fail
     ".venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-    ".venv\Scripts\python.exe" -m pip install --quiet -r requirements.txt || goto fail
 )
+REM Every start: add any new package an update needs. Quick when nothing is new.
+echo [..] Checking packages...
+".venv\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check -r requirements.txt || goto fail
 echo [OK] Packages ready.
 
 REM ---- 4. Settings file (.env) ----

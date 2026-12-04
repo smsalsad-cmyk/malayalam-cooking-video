@@ -13,7 +13,7 @@ them into the final video: a Malayalam or English voiceover, pictures or video c
 | 1. Script | Reads your idea and writes the video as scenes. | Google Gemini free tier |
 | 2. Scenes | Each scene has its own card. Edit the words, choose the picture source, make or remake only that scene. | — |
 | 3. Pictures | Per scene: a **stock video**, an **AI picture** (made in the app), or **your own photo**. Pictures get a slow zoom or pan. | Pixabay or Pexels, Pollinations (Flux) |
-| 4. Voice | Speaks each scene in Malayalam (Sobhana / Midhun) or English. | Microsoft Edge voices, no key |
+| 4. Voice | Pick any free voice for the language: Malayalam (Sobhana / Midhun) or English with every accent (USA, UK, Australia, India...), male or female, with a sample to listen to. If the Edge voice fails it is tried again, then the Google voice is used. | Microsoft Edge voices, Google Translate voice, no key |
 | 5. Final video | Joins the finished scenes, with subtitles (Noto Sans Malayalam), saves MP4 and `.srt`. | ffmpeg |
 | 6. Change it | After the video is made, type a new prompt ("make scene 2 shorter", "add a tip at the end"). Only the scenes that change are made again. | Gemini |
 | Reference picture | Add a picture of a person, product or place. Gemini describes it, and every AI picture follows that description (it is not an exact copy). | Gemini |

@@ -182,3 +182,28 @@ def test_pollinations_picture_falls_back_to_no_key_address(monkeypatch, tmp_path
     assert out.read_bytes() == b"\xff\xd8jpeg"
     assert calls[0][0].startswith("https://gen.pollinations.ai/image/") and calls[0][1]["Authorization"] == "Bearer sk_test"
     assert calls[1][0].startswith("https://image.pollinations.ai/prompt/")
+
+
+def test_voice_retries_then_uses_google_voice(monkeypatch, tmp_path):
+    from videogen import voice
+    import edge_tts, gtts
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.setattr(voice.time, "sleep", lambda s: None)
+    tries = []
+
+    class BadEdge:
+        def __init__(self, text, v):
+            tries.append(v)
+        def save_sync(self, path):
+            raise RuntimeError("403 Invalid response status")
+
+    class FakeG:
+        def __init__(self, text, lang):
+            self.lang = lang
+        def save(self, path):
+            open(path, "wb").write(b"mp3")
+
+    monkeypatch.setattr(edge_tts, "Communicate", BadEdge)
+    monkeypatch.setattr(gtts, "gTTS", FakeG)
+    out = voice.speak("hello", "en", tmp_path / "v.mp3", "en-GB-RyanNeural")
+    assert out.read_bytes() == b"mp3" and tries == ["en-GB-RyanNeural"] * 3

@@ -56,6 +56,7 @@ class Project(BaseModel):
     style: str = ""               # extra words added to every AI picture, keeps the look the same
     seconds: int = 10             # wanted video length
     writer: str = ""              # AI model that wrote (or last changed) the script
+    voice: str = ""               # Edge voice name; empty = the default voice for the language
     reference: str | None = None  # file name of the user's reference picture
     reference_desc: str = ""      # Gemini's description of it, added to every AI picture
     seed: int = 42
@@ -162,7 +163,7 @@ def _stamp() -> str:
 
 def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 10,
            subtitles: bool = True, source: Source = "stock", style: str = "",
-           reference_id: str = "", reference_desc: str = "") -> Project:
+           reference_id: str = "", reference_desc: str = "", voice: str = "") -> Project:
     ref = _find_reference(reference_id)
     if reference_id and ref is None:
         raise ValueError("The reference picture was not found. Please choose it again.")
@@ -170,7 +171,7 @@ def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 1
     p = Project(id=uuid.uuid4().hex[:16], created=time.time(), prompt=prompt, title=script.title,
                 title_en=script.title_en, lang=lang, aspect=aspect, subtitles=subtitles, style=style,
                 seconds=seconds, seed=random.randint(1, 999_999), default_source=source,
-                writer=script_writer.last_model,
+                writer=script_writer.last_model, voice=voice.strip(),
                 scenes=[SceneState(**s.model_dump(), source=source) for s in script.scenes])
     if ref:
         p.dir.mkdir(parents=True, exist_ok=True)
@@ -178,6 +179,21 @@ def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 1
         ref.replace(p.dir / name)
         p.reference, p.reference_desc = name, reference_desc.strip()[:600]
     p.save()
+    return p
+
+
+def set_voice(p: Project, voice: str) -> Project:
+    """Use another voice: every scene gets the new voice the next time it is made."""
+    voice = voice.strip()
+    if voice and not voice.replace("-", "").isalnum():
+        raise ValueError("Bad voice name.")
+    if voice != p.voice:
+        p.voice = voice
+        for s in p.scenes:
+            s.voice = s.voice_key = s.clip = s.part = None
+        p.final = None
+        p.version += 1
+        p.save()
     return p
 
 
@@ -313,9 +329,10 @@ def render_one(p: Project, i: int, used_stock: set | None = None) -> Project:
     """Make one scene: voice, picture or stock clip, then the finished scene with subtitles."""
     s = p.scenes[i]
     try:
-        vkey = _key(s.narration, p.lang, config.EDGE_VOICES[p.lang])
+        voice = p.voice or config.EDGE_VOICES[p.lang]
+        vkey = _key(s.narration, p.lang, voice)
         if not (s.voice and s.voice_key == vkey and p.file(s.voice).exists()):
-            audio = speak(s.narration, p.lang, p.dir / f"voice_{i:02}_{_stamp()}.mp3")
+            audio = speak(s.narration, p.lang, p.dir / f"voice_{i:02}_{_stamp()}.mp3", voice)
             s.voice, s.voice_key = audio.name, vkey
             s.clip = None
         length = scene_length(p.file(s.voice))
