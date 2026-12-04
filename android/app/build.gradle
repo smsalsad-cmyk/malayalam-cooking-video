@@ -20,13 +20,26 @@ android {
             enableV1Signing true
             enableV2Signing true
         }
+        // One fixed key, so every new APK installs over the old one as an update.
+        // The keystore file is locked with a password that is only in the
+        // ANDROID_KEYSTORE_PASSWORD GitHub secret, never in this repo.
+        sideload {
+            storeFile file("ultravideo.p12")
+            storeType "pkcs12"
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            keyAlias "ultravideo"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            enableV1Signing true
+            enableV2Signing true
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key so the APK installs directly (no Play Store needed).
-            signingConfig signingConfigs.debug
+            // Fixed key when the password secret is set; otherwise a random debug key
+            // (then each new APK needs the old app uninstalled first).
+            signingConfig (System.getenv("ANDROID_KEYSTORE_PASSWORD") && file("ultravideo.p12").exists()) ? signingConfigs.sideload : signingConfigs.debug
         }
     }
 
