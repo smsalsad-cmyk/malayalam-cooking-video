@@ -1,13 +1,12 @@
 """Step 1: turn a Malayalam or English prompt into a scene-by-scene cooking script.
 
-Claude reads Malayalam directly, so no separate translation step is needed.
-Scene descriptions for the video model are always written in English (video
-models follow English best). Narration is written in the language the user picks.
+Google Gemini (free tier) reads Malayalam directly, so no separate translation step is
+needed. Scene descriptions and stock-video search words are in English; narration is
+written in the language the user picks.
 """
 
 from __future__ import annotations
 
-import anthropic
 from pydantic import BaseModel, Field
 
 from . import config
@@ -17,7 +16,7 @@ LANG_NAMES = {"ml": "Malayalam (Malayalam script)", "en": "simple, warm English"
 
 class Scene(BaseModel):
     visual_prompt: str = Field(
-        description="English description of what the camera shows in this shot, for an AI video model."
+        description="English description of what the camera shows in this shot."
     )
     narration: str = Field(description="What the voiceover says during this shot.")
     search_terms: str = Field(
@@ -38,11 +37,8 @@ The viewer is a home cook. Keep the recipe correct, practical and easy to follow
 You receive the user's idea, which may be in Malayalam or English.
 
 Write the video as a list of scenes. For each scene:
-- visual_prompt: one English paragraph for an AI video generator. Describe one continuous shot:
-  the food, the action (chopping, frying, pouring), the utensils, camera angle and movement,
-  and light. Keep the same kitchen, the same pan and the same style in every scene so the
-  clips look like one video. Show hands only, no faces. Never ask for text, letters, labels
-  or logos in the picture, because video models write text badly.
+- visual_prompt: one short English sentence describing the shot: the food, the action
+  (chopping, frying, pouring) and the utensils.
 - narration: what the voice says during that shot, in {lang}. One or two short sentences
   that a person can say in about {scene_seconds} seconds. Mention quantities and times
   where they matter. Do not repeat the visual description word for word.
@@ -60,9 +56,8 @@ def write_script(
     narration_lang: str = "ml",
     target_seconds: int = 60,
     scene_seconds: int = 7,
-    mode: str = "paid",
 ) -> CookingScript:
-    """Ask Claude (paid mode) or Gemini (free mode) for a structured cooking script."""
+    """Ask Gemini for a structured cooking script."""
     if narration_lang not in LANG_NAMES:
         raise ValueError(f"narration_lang must be one of {list(LANG_NAMES)}")
 
@@ -73,27 +68,11 @@ def write_script(
     system = SYSTEM_PROMPT.format(
         lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes
     )
-    if mode == "free":
-        return _gemini_script(user_prompt, system)
-    client = anthropic.Anthropic()
-    response = client.messages.parse(
-        model=config.CLAUDE_MODEL,
-        max_tokens=16000,
-        thinking={"type": "adaptive"},
-        output_config={"effort": "medium"},
-        system=system,
-        messages=[{"role": "user", "content": user_prompt}],
-        output_format=CookingScript,
-    )
-    if response.stop_reason == "refusal":
-        raise RuntimeError("Claude declined this request. Please change the prompt and try again.")
-    if response.stop_reason == "max_tokens" or response.parsed_output is None:
-        raise RuntimeError("The script came back incomplete. Please try again with a shorter video.")
-    return response.parsed_output
+    return _gemini_script(user_prompt, system)
 
 
 def _gemini_script(user_prompt: str, system: str) -> CookingScript:
-    """Free mode: Google Gemini free tier with a JSON schema."""
+    """Google Gemini free tier with a JSON schema."""
     from google import genai
     from google.genai import types
 

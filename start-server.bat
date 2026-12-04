@@ -35,7 +35,7 @@ if not exist ".env" (
     copy ".env.example" ".env" >nul
     echo.
     echo [!!] A settings file ".env" was created and opens now in Notepad.
-    echo      FREE mode needs only 2 free keys: GEMINI_API_KEY and PEXELS_API_KEY.
+    echo      Paste your 2 free keys: GEMINI_API_KEY and PEXELS_API_KEY.
 echo      Also choose APP_PASSWORD, then SAVE and CLOSE Notepad.
     echo      Tip: to test for free first, also remove the # in front of MOCK_MODE=1
     echo.

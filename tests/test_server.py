@@ -41,7 +41,5 @@ def test_script_then_video(tmp_path, monkeypatch):
     assert client.get(f"/api/videos/{job['id']}/file", params={"key": "test-pass", "kind": "srt"}).status_code == 200
 
 
-def test_info_lists_modes():
-    info = client.get("/api/info").json()
-    assert set(info["modes"]) == {"free", "paid"}  # mock mode needs no keys
-    assert client.get("/api/estimate", params={"seconds": 60, "mode": "free"}).json()["usd"] == 0
+def test_info_reports_no_missing_keys_in_mock_mode():
+    assert client.get("/api/info").json()["missing_keys"] == []

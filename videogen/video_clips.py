@@ -1,4 +1,4 @@
-"""Step 3: make one AI video clip per scene with Fal.ai (Kling 3.0 by default)."""
+"""Step 3: find a real stock cooking video for each scene on Pexels (free)."""
 
 from __future__ import annotations
 
@@ -13,46 +13,13 @@ from . import config
 
 ASPECT_SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080)}
 
-NEGATIVE_PROMPT = "text, letters, watermark, logo, faces, blur, distortion, low quality"
-
-
-def make_clip(visual_prompt: str, seconds: int, aspect_ratio: str, out_path: Path) -> Path:
-    """Generate one clip and save it as MP4."""
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    seconds = max(config.CLIP_MIN_SECONDS, min(config.CLIP_MAX_SECONDS, int(seconds)))
-    if config.mock_mode():
-        return _mock_clip(seconds, aspect_ratio, out_path)
-
-    import fal_client  # reads FAL_KEY from the environment
-
-    result = fal_client.subscribe(
-        config.FAL_VIDEO_MODEL,
-        arguments={
-            "prompt": visual_prompt,
-            "duration": str(seconds),
-            "aspect_ratio": aspect_ratio,
-            "negative_prompt": NEGATIVE_PROMPT,
-            "generate_audio": False,  # we add our own voiceover
-        },
-    )
-    url = (result or {}).get("video", {}).get("url")
-    if not url:
-        raise RuntimeError(f"Video model returned no video: {result}")
-    with requests.get(url, stream=True, timeout=300) as r:
-        r.raise_for_status()
-        with open(out_path, "wb") as f:
-            for chunk in r.iter_content(1 << 20):
-                f.write(chunk)
-    return out_path
-
-
 PEXELS_ORIENTATION = {"9:16": "portrait", "16:9": "landscape", "1:1": "square"}
 _used_lock = threading.Lock()
 
 
 def stock_clip(search_terms: str, seconds: int, aspect_ratio: str, out_path: Path,
                used_ids: set[int]) -> Path:
-    """Free mode: find a real cooking video on Pexels, cut or loop it to the right length."""
+    """Find a real cooking video on Pexels, then cut or loop it to the right length."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if config.mock_mode():
         return _mock_clip(max(1, int(seconds)), aspect_ratio, out_path)

@@ -1,4 +1,4 @@
-"""Free mode tests: Gemini script, Pexels clip choice, full offline run."""
+"""Tests for Gemini script, Pexels clip choice and a full offline run."""
 
 import os
 
@@ -6,16 +6,11 @@ os.environ["MOCK_MODE"] = "1"
 
 from videogen import config, script_writer, video_clips  # noqa: E402
 from videogen.compose import media_duration  # noqa: E402
-from videogen.pipeline import estimate_cost, generate  # noqa: E402
-
-
-def test_free_mode_costs_nothing():
-    assert estimate_cost(60, "free") == 0.0
-    assert estimate_cost(60, "paid") > 0
+from videogen.pipeline import generate  # noqa: E402
 
 
 def test_full_pipeline_free_mode(tmp_path):
-    out = generate("ചിക്കൻ കറി", narration_lang="ml", aspect_ratio="9:16", out_dir=tmp_path, mode="free")
+    out = generate("ചിക്കൻ കറി", narration_lang="ml", aspect_ratio="9:16", out_dir=tmp_path)
     assert out.exists() and media_duration(out) > 8
 
 
@@ -74,5 +69,5 @@ def test_gemini_script_is_parsed(monkeypatch):
     import google.genai
     monkeypatch.setattr(google.genai, "Client", lambda: FakeClient())
     monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-3.5-flash-lite")
-    got = script_writer.write_script("fish curry", "ml", 30, mode="free")
+    got = script_writer.write_script("fish curry", "ml", 30)
     assert got == expected
