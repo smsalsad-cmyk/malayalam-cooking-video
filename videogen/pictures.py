@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import config
 from .images import generate_image
+from . import script_writer
 from .script_writer import picture_prompt
 
 MAX_KEEP = 200
@@ -49,7 +50,9 @@ def _make(item: dict) -> dict:
 
 def make_picture(prompt: str, aspect: str = "1:1", style: str = "", reference_desc: str = "") -> dict:
     """Make one picture from a Malayalam or English idea and keep it in the list (newest first)."""
-    item = {"id": uuid.uuid4().hex[:16], "prompt": prompt, "image_prompt": picture_prompt(prompt, reference_desc),
+    image_prompt = picture_prompt(prompt, reference_desc)
+    item = {"id": uuid.uuid4().hex[:16], "prompt": prompt, "image_prompt": image_prompt,
+            "writer": script_writer.last_model,
             "style": style.strip(), "aspect": aspect, "seed": random.randint(1, 999_999),
             "reference_desc": reference_desc.strip()[:600], "edits": [], "parent": None, "created": time.time()}
     return _make(item)
@@ -63,6 +66,7 @@ def edit_picture(pic_id: str, instruction: str) -> dict:
     item = dict(old, id=uuid.uuid4().hex[:16], parent=old["id"], created=time.time(),
                 edits=old.get("edits", []) + [instruction],
                 image_prompt=picture_prompt(instruction, old.get("reference_desc", ""), old["image_prompt"]))
+    item["writer"] = script_writer.last_model
     return _make(item)
 
 

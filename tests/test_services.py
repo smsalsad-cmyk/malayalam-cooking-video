@@ -87,26 +87,77 @@ def test_stock_without_key_says_what_to_do(monkeypatch, tmp_path):
         video_clips.stock_clip("tea", 5, "9:16", tmp_path / "c.mp4", set())
 
 
-def test_gemini_script_is_parsed(monkeypatch):
-    monkeypatch.setenv("MOCK_MODE", "0")
-    expected = script_writer.VideoScript(
+def _expected():
+    return script_writer.VideoScript(
         title="മീൻ കറി", title_en="Fish curry",
         scenes=[script_writer.Scene(visual_prompt="fish in pan", narration="മീൻ ചേർക്കുക", search_terms="fish curry")])
 
+
+def test_gemini_falls_back_to_the_next_free_model(monkeypatch):
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_MODELS", "gone-model,busy-model,good-model")
+    expected, tried = _expected(), []
+
     class FakeModels:
         def generate_content(self, model, contents, config):
-            assert model == "gemini-3.5-flash-lite"
+            tried.append(model)
+            if model == "gone-model":
+                raise RuntimeError("404 NOT_FOUND: model is not found")
+            if model == "busy-model":
+                raise RuntimeError("429 RESOURCE_EXHAUSTED")
             assert config.response_schema is script_writer.VideoScript
             return type("R", (), {"parsed": expected, "text": expected.model_dump_json()})()
 
-    class FakeClient:
-        models = FakeModels()
-
     import google.genai
-    monkeypatch.setattr(google.genai, "Client", lambda: FakeClient())
-    monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-3.5-flash-lite")
-    got = script_writer.write_script("fish curry", "ml", 30)
-    assert got == expected
+    monkeypatch.setattr(google.genai, "Client", lambda: type("C", (), {"models": FakeModels()})())
+    got = script_writer.write_script("fish curry", "ml", 12)
+    assert got == expected and tried == ["gone-model", "busy-model", "good-model"]
+    assert script_writer.last_model == "good-model"
+
+
+def test_without_gemini_the_free_pollinations_text_ai_is_used(monkeypatch):
+    from videogen import llm
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("POLLINATIONS_KEY", raising=False)
+    seen = {}
+
+    class R:
+        status_code, headers, text = 200, {}, ""
+        def json(self):
+            body = "```json\n" + _expected().model_dump_json() + "\n```"   # models often add fences
+            return {"choices": [{"message": {"content": body}}]}
+
+    def fake_post(url, json, headers, timeout):
+        seen.update(url=url, body=json)
+        return R()
+
+    monkeypatch.setattr(llm.requests, "post", fake_post)
+    got = script_writer.write_script("fish curry", "en", 6)
+    assert got == _expected() and seen["url"] == llm.POLLINATIONS_FREE_URL
+    assert "JSON schema" in seen["body"]["messages"][0]["content"]
+    assert script_writer.last_model == "Pollinations (no key)"
+
+
+def test_every_model_failing_gives_one_clear_message(monkeypatch):
+    from videogen import llm
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_MODELS", "m1")
+    monkeypatch.setenv("POLLINATIONS_FREE_TEXT", "0")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("POLLINATIONS_KEY", raising=False)
+
+    class FakeModels:
+        def generate_content(self, **kw):
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    import google.genai, pytest
+    monkeypatch.setattr(google.genai, "Client", lambda: type("C", (), {"models": FakeModels()})())
+    with pytest.raises(llm.AllFailed, match="m1: free limit reached"):
+        script_writer.write_script("tea", "en", 6)
 
 
 def test_pollinations_picture_falls_back_to_no_key_address(monkeypatch, tmp_path):

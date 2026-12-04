@@ -290,7 +290,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const APP_VERSION = "6";   // must match APP_VERSION in server.py
+const APP_VERSION = "7";   // must match APP_VERSION in server.py
 // In the Android app, values are kept by the app itself (they survive a new server address).
 const appStore = window.VideoStudioApp && window.VideoStudioApp.getValue ? window.VideoStudioApp : null;
 const store = {
@@ -404,7 +404,7 @@ function renderProject() {
   $("pTitle").textContent = P.title;
   renderRef();
   const done = P.scenes.filter((s) => s.part).length;
-  $("pStatus").textContent = `${P.aspect} · ${done} of ${P.scenes.length} scenes made`;
+  $("pStatus").textContent = `${P.aspect} · ${done} of ${P.scenes.length} scenes made` + (P.writer ? ` · Script by ${P.writer}` : "");
   const box = $("scenes"); box.innerHTML = "";
   P.scenes.forEach((s, i) => box.appendChild(sceneCard(s, i)));
   const next = P.scenes.findIndex((s) => !s.part);
@@ -555,7 +555,8 @@ function renderPictures() {
   if (!x) return;
   $("picBig").src = picUrl(x.file);
   $("picDl").href = picUrl(x.file, true);
-  $("picInfo").textContent = `${x.aspect} · ${x.edits && x.edits.length ? "Changed: " + x.edits[x.edits.length - 1] : x.prompt}`;
+  const said = x.edits && x.edits.length ? "Changed: " + x.edits[x.edits.length - 1] : x.prompt;
+  $("picInfo").textContent = `${x.aspect} · ${said.length > 160 ? said.slice(0, 160) + "…" : said}` + (x.writer ? ` · Prompt by ${x.writer}` : "");
   for (const id of ["picBtn", "picEditBtn", "picAgain", "picToVideo", "picDel"]) $(id).disabled = busy;
 }
 async function picJob(url, body, title) {

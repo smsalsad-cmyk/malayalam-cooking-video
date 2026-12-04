@@ -18,7 +18,7 @@ MAX_PARALLEL_CLIPS = int(os.getenv("MAX_PARALLEL_CLIPS", "4"))
 # Everything below is free.
 # Pictures: Pollinations (Flux). Optional free key from https://enter.pollinations.ai -> POLLINATIONS_KEY
 # Script: Google Gemini free tier (key from https://aistudio.google.com, no card needed)
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")   # tried first; others follow (llm.py)
 # Voice: Microsoft Edge neural voices (free, no key)
 EDGE_VOICES = {
     "ml": os.getenv("EDGE_VOICE_ML", "ml-IN-SobhanaNeural"),  # or ml-IN-MidhunNeural (male)
@@ -38,7 +38,9 @@ def mock_mode() -> bool:
     return os.getenv("MOCK_MODE", "0") == "1"
 
 
-REQUIRED_KEYS = ["GEMINI_API_KEY"]
+# No key is strictly needed: without GEMINI_API_KEY the free Pollinations text AI is used
+# (slower). GEMINI_API_KEY is still recommended, and reference pictures need it.
+REQUIRED_KEYS: list[str] = []
 STOCK_KEYS = ["PIXABAY_API_KEY", "PEXELS_API_KEY"]
 
 

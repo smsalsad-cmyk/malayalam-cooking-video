@@ -22,7 +22,7 @@ them into the final video: a Malayalam or English voiceover, pictures or video c
 Aspect ratios: **9:16**, **16:9**, **1:1**. Video length: 1 to 20 seconds.
 The Android app remembers the server address and password. If the server is off, it waits and opens by itself when the server is on.
 
-Key needed: `GEMINI_API_KEY` (free, no credit card).
+Text AI with automatic fallbacks: the app tries several free Gemini models (`GEMINI_API_KEY`), then Groq (`GROQ_API_KEY`, optional), then Pollinations with `POLLINATIONS_KEY`, then Pollinations without a key. The model that answered is shown in the app. `GEMINI_API_KEY` is recommended (free, no credit card) and is needed for reference pictures.
 For stock videos (optional): a free `PIXABAY_API_KEY` (log in at https://pixabay.com/api/docs/, the key is shown there). A `PEXELS_API_KEY` also works if you already have one; Pexels has paused new keys. Without a stock key, use **AI pictures**.
 Recommended: a free `POLLINATIONS_KEY` from https://enter.pollinations.ai for reliable AI pictures.
 

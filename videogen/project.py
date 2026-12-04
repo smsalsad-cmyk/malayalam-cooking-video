@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel
 
-from . import config
+from . import config, script_writer
 from .compose import join_scenes, render_scene, scene_length
 from .images import generate_image, image_clip
 from .script_writer import Scene, VideoScript, describe_image, edit_script, scene_plan, write_script
@@ -55,6 +55,7 @@ class Project(BaseModel):
     subtitles: bool = True
     style: str = ""               # extra words added to every AI picture, keeps the look the same
     seconds: int = 10             # wanted video length
+    writer: str = ""              # AI model that wrote (or last changed) the script
     reference: str | None = None  # file name of the user's reference picture
     reference_desc: str = ""      # Gemini's description of it, added to every AI picture
     seed: int = 42
@@ -169,6 +170,7 @@ def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 1
     p = Project(id=uuid.uuid4().hex[:16], created=time.time(), prompt=prompt, title=script.title,
                 title_en=script.title_en, lang=lang, aspect=aspect, subtitles=subtitles, style=style,
                 seconds=seconds, seed=random.randint(1, 999_999), default_source=source,
+                writer=script_writer.last_model,
                 scenes=[SceneState(**s.model_dump(), source=source) for s in script.scenes])
     if ref:
         p.dir.mkdir(parents=True, exist_ok=True)
@@ -270,6 +272,7 @@ def set_photo(p: Project, i: int, data: bytes, filename: str) -> Project:
 def apply_edit(p: Project, instruction: str) -> Project:
     """Change the video with a new prompt. Scenes that stay the same keep their finished files."""
     new = edit_script(p.script(), instruction, p.lang, scene_plan(p.seconds)[1])
+    p.writer = script_writer.last_model or p.writer
     old = list(p.scenes)
     used: set[int] = set()
     scenes: list[SceneState] = []

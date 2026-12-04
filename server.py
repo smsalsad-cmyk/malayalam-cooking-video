@@ -19,13 +19,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from videogen import config, pictures, project
+from videogen import config, llm, pictures, project
 from videogen.project import Project
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 # Must match APP_VERSION in web/index.html. The page is read from disk on every visit but the
 # server code only on start, so after unzipping an update the server must be restarted.
-APP_VERSION = "6"
+APP_VERSION = "7"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
@@ -151,6 +151,7 @@ def info() -> dict:
         "password_set": bool(os.getenv("APP_PASSWORD")),
         "missing_keys": config.missing_keys(),
         "stock_sources": config.stock_sources(),
+        "text_models": [] if config.mock_mode() else [llm._label(k, m) for k, m in llm.providers()],
     }
 
 

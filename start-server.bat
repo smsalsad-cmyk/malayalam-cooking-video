@@ -40,7 +40,7 @@ if not exist ".env" (
     copy ".env.example" ".env" >nul
     echo.
     echo [!!] A settings file ".env" was created and opens now in Notepad.
-    echo      Paste your free GEMINI_API_KEY, and PIXABAY_API_KEY for stock videos - optional.
+    echo      Paste your free GEMINI_API_KEY. Optional: GROQ_API_KEY, PIXABAY_API_KEY, POLLINATIONS_KEY.
     echo      Also choose APP_PASSWORD, then SAVE and CLOSE Notepad.
     echo      Tip: to test for free first, also remove the # in front of MOCK_MODE=1
     echo.

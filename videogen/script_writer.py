@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from . import config
+from . import config, llm
+
+# Name of the AI model that wrote the last answer (shown in the app).
+last_model = ""
 
 LANG_NAMES = {"ml": "Malayalam (Malayalam script)", "en": "simple, warm English"}
 
@@ -90,6 +93,8 @@ def write_script(
         raise ValueError(f"narration_lang must be one of {list(LANG_NAMES)}")
     n_scenes, scene_seconds = scene_plan(target_seconds)
     if config.mock_mode():
+        global last_model
+        last_model = "test mode"
         return _mock_script(narration_lang, n_scenes)
 
     system = SYSTEM_PROMPT.format(
@@ -111,22 +116,8 @@ def describe_image(data: bytes, mime_type: str = "image/jpeg") -> str:
     """Gemini (free tier) looks at a reference picture and describes it in a few words."""
     if config.mock_mode():
         return "a test pattern with coloured bars, flat graphic style"
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client()
-    try:
-        response = client.models.generate_content(
-            model=config.GEMINI_MODEL,
-            contents=[types.Part.from_bytes(data=data, mime_type=mime_type), DESCRIBE_PROMPT],
-        )
-    except Exception as e:
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            raise RuntimeError("Gemini free limit reached. Please wait a minute and try again.") from e
-        raise
-    text = " ".join((response.text or "").split())
-    if not text:
-        raise RuntimeError("Gemini could not describe this picture. Please try another one.")
+    global last_model
+    text, last_model = llm.describe_image(data, mime_type, DESCRIBE_PROMPT)
     return text[:600]
 
 
@@ -146,27 +137,14 @@ def picture_prompt(idea: str, reference: str = "", previous: str = "") -> str:
     """Turn a Malayalam or English idea (or a change to a previous picture) into an English image prompt."""
     if config.mock_mode():
         return (f"{previous}, {idea}" if previous else idea).strip(", ")
-    from google import genai
-    from google.genai import types
-
+    global last_model
     system = PICTURE_PROMPT
     if previous:
         system += PICTURE_EDIT.format(previous=previous)
     if reference.strip():
         system += REFERENCE_NOTE.format(reference=reference.strip()).replace("every scene", "the picture") \
                                                                    .replace("in every visual_prompt", "in the prompt")
-    client = genai.Client()
-    try:
-        response = client.models.generate_content(
-            model=config.GEMINI_MODEL, contents=idea,
-            config=types.GenerateContentConfig(system_instruction=system))
-    except Exception as e:
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            raise RuntimeError("Gemini free limit reached. Please wait a minute and try again.") from e
-        raise
-    text = " ".join((response.text or "").split()).strip('"')
-    if not text:
-        raise RuntimeError("Gemini returned an empty prompt. Please change your words and try again.")
+    text, last_model = llm.ask_text(system, idea)
     return text[:900]
 
 
@@ -181,30 +159,12 @@ def edit_script(script: VideoScript, instruction: str, narration_lang: str = "ml
 
 
 def _gemini(contents: str, system: str) -> VideoScript:
-    """Google Gemini free tier with a JSON schema."""
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client()  # reads GEMINI_API_KEY
-    try:
-        response = client.models.generate_content(
-            model=config.GEMINI_MODEL,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system,
-                response_mime_type="application/json",
-                response_schema=VideoScript,
-            ),
-        )
-    except Exception as e:
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            raise RuntimeError("Gemini free limit reached. Please wait a minute (or until tomorrow) and try again.") from e
-        raise
-    if isinstance(response.parsed, VideoScript):
-        return response.parsed
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty script. Please change the prompt and try again.")
-    return VideoScript.model_validate_json(response.text)
+    """Gemini free models first, then the free fallbacks (see llm.py)."""
+    global last_model
+    script, last_model = llm.ask_json(system, contents, VideoScript)
+    if not script.scenes:
+        raise RuntimeError("The AI returned an empty script. Please change the prompt and try again.")
+    return script
 
 
 def _mock_script(narration_lang: str, n_scenes: int = 4) -> VideoScript:
