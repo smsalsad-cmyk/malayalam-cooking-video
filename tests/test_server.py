@@ -152,3 +152,11 @@ def test_picture_maker_make_edit_reference_delete():
 
     assert client.delete(f"/api/pictures/{first}", headers=H).json()["ok"]
     assert all(x["id"] != first for x in client.get("/api/pictures", headers=H).json())
+
+
+def test_version_matches_page_and_errors_are_readable():
+    import re
+    page = client.get("/").text
+    assert re.search(r'const APP_VERSION = "(\w+)"', page).group(1) == client.get("/api/info").json()["version"]
+    r = client.post("/api/projects", headers=H, json={"prompt": "tea", "seconds": 60})
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str) and "seconds" in r.json()["detail"]

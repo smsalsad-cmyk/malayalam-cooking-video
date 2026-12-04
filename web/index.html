@@ -103,6 +103,7 @@
   <button data-v="pictures" aria-pressed="false">Pictures</button>
 </div>
 
+<div id="restartNote" class="tip hidden" style="color:var(--err)">The server is still running the old version. Close the server window on your PC, start start-server.bat again, then reopen the app.</div>
 <div id="mockNote" class="tip hidden">Test mode: test pictures and tones, no keys needed.</div>
 
 <!-- Login -->
@@ -289,6 +290,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const APP_VERSION = "5";   // must match APP_VERSION in server.py
 // In the Android app, values are kept by the app itself (they survive a new server address).
 const appStore = window.VideoStudioApp && window.VideoStudioApp.getValue ? window.VideoStudioApp : null;
 const store = {
@@ -340,7 +342,12 @@ async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) { store.del("pw"); password = ""; show("login"); throw new Error("Please enter the password."); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`);
+  if (!res.ok) {
+    let msg = data.detail;
+    if (Array.isArray(msg)) msg = msg.map((d) => `${(d.loc || []).slice(-1)[0] || ""}: ${d.msg || ""}`).join("; ");
+    else if (msg && typeof msg === "object") msg = JSON.stringify(msg);
+    throw new Error(msg || `Server error ${res.status}`);
+  }
   return data;
 }
 
@@ -648,6 +655,9 @@ async function start() {
   try {
     const info = await (await fetch("api/info")).json();
     $("mockNote").classList.toggle("hidden", !info.mock);
+    if (info.version !== APP_VERSION) {
+      $("restartNote").classList.remove("hidden");
+    }
     stockReady = !!(info.stock_sources && info.stock_sources.length);
     if (!stockReady) {   // no stock video key on the server: AI pictures only
       const seg = document.querySelector('#home .seg[data-name="source"]');

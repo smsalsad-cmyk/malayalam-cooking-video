@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Callable, Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,9 +23,23 @@ from videogen import config, pictures, project
 from videogen.project import Project
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+# Must match APP_VERSION in web/index.html. The page is read from disk on every visit but the
+# server code only on start, so after unzipping an update the server must be restarted.
+APP_VERSION = "5"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(RequestValidationError)
+async def readable_validation_error(request, exc: RequestValidationError):
+    """Explain a bad request in plain words (the app shows this text)."""
+    parts = []
+    for err in exc.errors():
+        field = str(err.get("loc", ["", "?"])[-1])
+        parts.append(f"{field}: {err.get('msg', 'not valid')}")
+    hint = " The app and the server may be different versions: update both, then close and open the app."
+    return JSONResponse(status_code=422, content={"detail": "Bad request (" + "; ".join(parts) + ")." + hint})
 
 
 # ---- password ---------------------------------------------------------------
@@ -130,6 +145,7 @@ class EditRequest(BaseModel):
 def info() -> dict:
     return {
         "name": "UltraVideo",
+        "version": APP_VERSION,
         "mock": config.mock_mode(),
         "password_set": bool(os.getenv("APP_PASSWORD")),
         "missing_keys": config.missing_keys(),
