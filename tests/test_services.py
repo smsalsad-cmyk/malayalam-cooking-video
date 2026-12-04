@@ -5,13 +5,6 @@ import os
 os.environ["MOCK_MODE"] = "1"
 
 from videogen import config, script_writer, video_clips  # noqa: E402
-from videogen.compose import media_duration  # noqa: E402
-from videogen.pipeline import generate  # noqa: E402
-
-
-def test_full_pipeline_free_mode(tmp_path):
-    out = generate("ചിക്കൻ കറി", narration_lang="ml", aspect_ratio="9:16", out_dir=tmp_path)
-    assert out.exists() and media_duration(out) > 8
 
 
 class _Resp:
@@ -53,14 +46,14 @@ def test_pexels_pick_prefers_long_unused_hd(monkeypatch):
 
 def test_gemini_script_is_parsed(monkeypatch):
     monkeypatch.setenv("MOCK_MODE", "0")
-    expected = script_writer.CookingScript(
+    expected = script_writer.VideoScript(
         title="മീൻ കറി", title_en="Fish curry",
         scenes=[script_writer.Scene(visual_prompt="fish in pan", narration="മീൻ ചേർക്കുക", search_terms="fish curry")])
 
     class FakeModels:
         def generate_content(self, model, contents, config):
             assert model == "gemini-3.5-flash-lite"
-            assert config.response_schema is script_writer.CookingScript
+            assert config.response_schema is script_writer.VideoScript
             return type("R", (), {"parsed": expected, "text": expected.model_dump_json()})()
 
     class FakeClient:
@@ -71,3 +64,27 @@ def test_gemini_script_is_parsed(monkeypatch):
     monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-3.5-flash-lite")
     got = script_writer.write_script("fish curry", "ml", 30)
     assert got == expected
+
+
+def test_pollinations_picture_falls_back_to_no_key_address(monkeypatch, tmp_path):
+    from videogen import images
+    calls = []
+
+    class R:
+        def __init__(self, ok):
+            self.status_code = 200 if ok else 401
+            self.headers = {"content-type": "image/jpeg" if ok else "application/json"}
+            self.content, self.text = b"\xff\xd8jpeg", "no"
+
+    def fake_get(url, params, headers, timeout):
+        calls.append((url, dict(headers)))
+        assert params["width"] == 720 and params["height"] == 1280 and params["model"] == "flux"
+        return R(ok="image.pollinations.ai" in url)
+
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.setenv("POLLINATIONS_KEY", "sk_test")
+    monkeypatch.setattr(images.requests, "get", fake_get)
+    out = images.generate_image("a boat on a lake", "9:16", tmp_path / "a.jpg", seed=5)
+    assert out.read_bytes() == b"\xff\xd8jpeg"
+    assert calls[0][0].startswith("https://gen.pollinations.ai/image/") and calls[0][1]["Authorization"] == "Bearer sk_test"
+    assert calls[1][0].startswith("https://image.pollinations.ai/prompt/")

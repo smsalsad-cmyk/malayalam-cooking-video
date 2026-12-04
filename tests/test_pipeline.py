@@ -1,11 +1,20 @@
-"""Offline end-to-end test: runs the whole pipeline in MOCK_MODE (no API keys, no cost)."""
+"""Offline tests (MOCK_MODE): subtitles, scene-by-scene projects, edits and pictures."""
 
 import os
 
 os.environ["MOCK_MODE"] = "1"
 
+import pytest  # noqa: E402
+
+from videogen import config, project  # noqa: E402
 from videogen.compose import _split_text, build_srt, media_duration  # noqa: E402
 from videogen.pipeline import generate  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def out_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path)
+    return tmp_path
 
 
 def test_split_text_keeps_lines_short():
@@ -20,12 +29,54 @@ def test_srt_timing_follows_scenes():
     assert "00:00:02,500 --> 00:00:05,500" in srt
 
 
-def test_full_pipeline_malayalam(tmp_path):
-    out = generate("ചിക്കൻ കറി", narration_lang="ml", aspect_ratio="9:16", out_dir=tmp_path)
-    assert out.exists()
-    assert media_duration(out) > 8
+def test_full_video_stock_malayalam():
+    out = generate("ചിക്കൻ കറി", narration_lang="ml", aspect_ratio="9:16")
+    assert out.exists() and media_duration(out) > 8
+    assert out.with_suffix(".srt").exists()
 
 
-def test_full_pipeline_english_landscape(tmp_path):
-    out = generate("chicken curry", narration_lang="en", aspect_ratio="16:9", out_dir=tmp_path)
-    assert out.exists()
+def test_full_video_ai_pictures_landscape():
+    out = generate("trip to Munnar", narration_lang="en", aspect_ratio="16:9", source="image")
+    assert out.exists() and media_duration(out) > 8
+
+
+def test_scene_by_scene_then_join():
+    p = project.create("x", "ml", "1:1", 30, True, "stock")
+    p = project.render_one(p, 1)
+    assert p.scenes[1].part and not p.scenes[0].part and p.final is None
+    first_part = p.scenes[1].part
+    p = project.render_all(p)
+    assert p.final and p.scenes[1].part == first_part   # already-made scene was kept
+
+
+def test_changing_a_scene_only_remakes_that_scene():
+    p = project.render_all(project.create("x", "en", "9:16", 30, True, "stock"))
+    parts = [s.part for s in p.scenes]
+    p = project.update_scene(p, 2, narration="A brand new line for scene three.")
+    assert p.final is None and p.scenes[2].part is None
+    assert [s.part for i, s in enumerate(p.scenes) if i != 2] == [x for i, x in enumerate(parts) if i != 2]
+
+
+def test_edit_by_prompt_keeps_unchanged_scenes():
+    p = project.render_all(project.create("x", "ml", "9:16", 30, True, "stock"))
+    before = [s.part for s in p.scenes]
+    p = project.apply_edit(p, "make the ending happier")
+    assert [s.part for s in p.scenes[:-1]] == before[:-1]
+    assert p.scenes[-1].part is None and p.edits == ["make the ending happier"]
+
+
+def test_ai_picture_and_photo_sources(tmp_path):
+    p = project.create("x", "en", "9:16", 30, True, "stock")
+    p = project.make_image(p, 0)
+    assert p.scenes[0].source == "image" and p.file(p.scenes[0].image).exists()
+    img = p.file(p.scenes[0].image).read_bytes()
+    p = project.set_photo(p, 1, img, "me.png")
+    assert p.scenes[1].source == "photo"
+    p = project.render_all(p)
+    assert p.final
+
+
+def test_photo_source_needs_a_photo():
+    p = project.create("x", "en", "9:16", 30, True, "stock")
+    with pytest.raises(ValueError):
+        project.update_scene(p, 0, source="photo")

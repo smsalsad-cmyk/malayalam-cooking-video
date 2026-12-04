@@ -1,39 +1,45 @@
-# Cooking Video Maker (Malayalam / English)
+# Universal AI Video Studio
 
-Type a cooking idea in **Malayalam or English**. The app makes a finished cooking video with
-AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels, Shorts or YouTube.
+**One idea. Unlimited creative possibilities.**
+
+Type any idea in **Malayalam or English** (cooking, travel, nature, products, stories, education,
+anything). The app writes the video scene by scene, and you can change each scene before you join
+them into the final video: a Malayalam or English voiceover, pictures or video clips, and subtitles.
 
 ## How it works (all free)
 
 | Step | What happens | Service (free) |
 |---|---|---|
-| 1. Script | Reads your idea (Malayalam or English) and writes the recipe scene by scene. | Google Gemini free tier |
-| 2. Check | You see the script in the app and can edit any line or search words. | — |
-| 3. Voice | Speaks each scene in Malayalam (Sobhana / Midhun) or English. | Microsoft Edge voices, no key |
-| 4. Clips | Finds a real stock cooking video for each scene, cut or looped to the voice length. | Pexels |
-| 5. Final video | Joins clips + voice, burns in subtitles (Noto Sans Malayalam), saves MP4 and `.srt`. | ffmpeg |
+| 1. Script | Reads your idea and writes the video as scenes. | Google Gemini free tier |
+| 2. Scenes | Each scene has its own card. Edit the words, choose the picture source, make or remake only that scene. | — |
+| 3. Pictures | Per scene: a **stock video**, an **AI picture** (made in the app), or **your own photo**. Pictures get a slow zoom or pan. | Pexels, Pollinations (Flux) |
+| 4. Voice | Speaks each scene in Malayalam (Sobhana / Midhun) or English. | Microsoft Edge voices, no key |
+| 5. Final video | Joins the finished scenes, with subtitles (Noto Sans Malayalam), saves MP4 and `.srt`. | ffmpeg |
+| 6. Change it | After the video is made, type a new prompt ("make scene 2 shorter", "add a tip at the end"). Only the scenes that change are made again. | Gemini |
+
+Aspect ratios: **9:16**, **16:9**, **1:1**.
 
 Keys needed: `GEMINI_API_KEY` and `PEXELS_API_KEY`. Both are free and need no credit card.
+Recommended: a free `POLLINATIONS_KEY` from https://enter.pollinations.ai for reliable AI pictures.
 
 Honest limits:
-- Stock videos show real cooking (onions frying, curry in a pan, rice on a plate), but **not always your
-  exact dish**. You can change each scene's words on the script screen.
-- Gemini free tier has daily limits (Google decides them; a few videos per day is fine) and Google may
-  use free-tier prompts to improve its products.
-- Pexels: 200 searches per hour. Videos are free to use; the app shows "Stock videos provided by Pexels".
-- The voice uses Microsoft Edge's online voice service, which has no official guarantee.
+- There is no free AI **video** model. AI pictures are still images with a slow camera move, not real motion.
+- Stock videos are real footage, but **not always your exact subject**. Change the search words, or use an AI picture or your own photo for that scene.
+- Gemini free tier has daily limits (Google decides them) and Google may use free-tier prompts to improve its products.
+- Pexels: 200 searches per hour. The app shows "Stock videos provided by Pexels".
+- Pollinations without a key may be slow or stop working. The voice uses Microsoft Edge's online voice service, which has no official guarantee.
 
 ## The parts
 
 - **Android app (APK)** in `android/`: install it on your phone. It opens the server and saves finished videos to the phone's **Movies** folder.
-- **Server** (`server.py`): does the AI work and keeps your API keys secret. The phone app asks for a **password** (`APP_PASSWORD`), so nobody else can spend your money.
+- **Server** (`server.py`): does the AI work and keeps your API keys secret. The phone app asks for a **password** (`APP_PASSWORD`), so nobody else can use your free limits.
 - The same app also works in any phone browser at the server address.
 
 ## Step 1: start the server
 
 **Option A, on your own Windows PC (free).** The phone must be on the same Wi-Fi as the PC, and the PC must stay on.
 
-1. Unzip this project to a folder, for example `C:\CookVideo`.
+1. Unzip this project to a folder, for example `C:\VideoStudio`.
 2. Double-click **`start-server.bat`** in that folder. It checks everything:
    - If **Python** is missing, it tells you to run `winget install Python.Python.3.12` in PowerShell.
    - If **ffmpeg** is missing, it tells you to run `winget install Gyan.FFmpeg`.
@@ -49,14 +55,15 @@ Mac/Linux: install Python and ffmpeg, then run `./start-server.sh` (see the comm
 
 ## Step 2: install the app on your Android phone
 
-1. Open the repo's **Releases** page on the phone and download `CookVideo.apk`
+1. Open the repo's **Releases** page on the phone and download `VideoStudio.apk`
    (each change also builds the APK under **Actions → Build Android APK → Artifacts**).
 2. Open the file. If Android asks, allow **Install unknown apps** for your browser or Files app.
-3. Open **Cook Video**, type the server address, then the password.
+3. Open **Video Studio** (if you have the old Cook Video app, you can uninstall it; the new app installs separately), type the server address, then the password.
 
 ## Step 3: make a video
 
-Type the idea, press **1. Write script**, check the lines, then press **2. Make video**.
+Type the idea, choose the aspect ratio and pictures, and press **Write scenes**. Check each scene,
+press **Make scene** to preview one, or **Make all scenes and join** for the full video.
 A 60-second video takes a few minutes. Press **Download video**: it goes to the Movies folder,
 ready to share on WhatsApp, Instagram or YouTube.
 

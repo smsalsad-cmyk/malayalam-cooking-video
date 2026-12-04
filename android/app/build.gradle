@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace "com.cookvideo.app"
+    namespace "com.videostudio.app"
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.cookvideo.app"
+        applicationId "com.videostudio.app"
         minSdk 24
         targetSdk 35
         versionCode Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")

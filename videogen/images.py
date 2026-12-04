@@ -1,0 +1,96 @@
+"""Free AI pictures for scenes (Pollinations, Flux model), plus motion so a picture becomes a clip.
+
+Pollinations' Flux images are free. A free key from https://enter.pollinations.ai (POLLINATIONS_KEY)
+gives more reliable access; without one, the older no-key address is tried.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import urllib.parse
+from pathlib import Path
+
+import requests
+
+from . import config
+
+ASPECT_SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080)}
+# Image sizes asked from the generator (smaller = faster; video is scaled up).
+GEN_SIZES = {"9:16": (720, 1280), "16:9": (1280, 720), "1:1": (1024, 1024)}
+
+STYLE_SUFFIX = ", high quality photo, natural light, sharp focus, no text, no watermark"
+
+
+def generate_image(prompt: str, aspect_ratio: str, out_path: Path, seed: int = 42, style: str = "") -> Path:
+    """Make one picture for a scene and save it as an image file."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    full_prompt = prompt.strip() + (f", {style.strip()}" if style.strip() else "") + STYLE_SUFFIX
+    if config.mock_mode():
+        return _mock_image(full_prompt, aspect_ratio, out_path, seed)
+
+    w, h = GEN_SIZES[aspect_ratio]
+    q = urllib.parse.quote(full_prompt[:900], safe="")
+    params = {"width": w, "height": h, "seed": seed, "model": "flux", "nologo": "true"}
+    key = os.getenv("POLLINATIONS_KEY", "")
+    attempts = []
+    if key:
+        attempts.append((f"https://gen.pollinations.ai/image/{q}", {"Authorization": f"Bearer {key}"}))
+    attempts.append((f"https://image.pollinations.ai/prompt/{q}", {}))
+
+    last_error = ""
+    for url, headers in attempts:
+        try:
+            r = requests.get(url, params=params, headers=headers, timeout=180)
+        except requests.RequestException as e:
+            last_error = str(e)
+            continue
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+            out_path.write_bytes(r.content)
+            return out_path
+        last_error = f"HTTP {r.status_code}: {r.text[:200]}"
+    hint = "" if key else " Tip: add a free POLLINATIONS_KEY in .env (from enter.pollinations.ai)."
+    raise RuntimeError(f"Picture could not be made ({last_error}).{hint}")
+
+
+def image_clip(image: Path, seconds: float, aspect_ratio: str, out_path: Path, motion: int = 0) -> Path:
+    """Turn a still picture into a clip with a slow zoom and pan ("Ken Burns" motion)."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    w, h = ASPECT_SIZES[aspect_ratio]
+    fps = 30
+    frames = max(1, int(round(seconds * fps)))
+    big_w, big_h = int(w * 1.25) // 2 * 2, int(h * 1.25) // 2 * 2
+    step = 0.15 / frames  # zoom from 1.0 to about 1.15 over the clip
+    # Alternate the motion between scenes so the video does not feel repetitive.
+    moves = [
+        ("min(zoom+{s},1.15)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),           # zoom in, centre
+        ("if(eq(on,0),1.15,max(zoom-{s},1.0))", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),  # zoom out
+        ("1.12", "(iw-iw/zoom)*on/{f}", "ih/2-(ih/zoom/2)"),                        # pan right
+        ("1.12", "(iw-iw/zoom)*(1-on/{f})", "ih/2-(ih/zoom/2)"),                    # pan left
+    ]
+    z, x, y = (part.format(s=f"{step:.6f}", f=frames) for part in moves[motion % len(moves)])
+    vf = (
+        f"scale={big_w}:{big_h}:force_original_aspect_ratio=increase,crop={big_w}:{big_h},"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={fps},format=yuv420p"
+    )
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", str(image), "-vf", vf,
+         "-frames:v", str(frames), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out_path)],
+        check=True,
+    )
+    return out_path
+
+
+def _mock_image(prompt: str, aspect_ratio: str, out_path: Path, seed: int) -> Path:
+    """A coloured test picture for offline tests."""
+    w, h = GEN_SIZES[aspect_ratio]
+    colours = ["0xb4432b", "0x2f7d4f", "0x2b5fb4", "0x8a4fb4", "0xc28a1e"]
+    colour = colours[(abs(hash(prompt)) + seed) % len(colours)]
+    out_path = out_path.with_suffix(".png")
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         f"color=c={colour}:s={w}x{h},drawgrid=width=80:height=80:thickness=2:color=white@0.4",
+         "-frames:v", "1", str(out_path)],
+        check=True,
+    )
+    return out_path

@@ -1,4 +1,4 @@
-"""Step 3: find a real stock cooking video for each scene on Pexels (free)."""
+"""Find a real stock video for a scene on Pexels (free)."""
 
 from __future__ import annotations
 
@@ -19,13 +19,15 @@ _used_lock = threading.Lock()
 
 def stock_clip(search_terms: str, seconds: int, aspect_ratio: str, out_path: Path,
                used_ids: set[int]) -> Path:
-    """Find a real cooking video on Pexels, then cut or loop it to the right length."""
+    """Find a real stock video on Pexels, then cut or loop it to the right length."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if config.mock_mode():
         return _mock_clip(max(1, int(seconds)), aspect_ratio, out_path)
 
-    queries = [q for q in [search_terms, f"{search_terms.split()[-1]} cooking" if search_terms else "",
-                           "indian cooking", "cooking food"] if q.strip()]
+    words = search_terms.split()
+    # Try the full words first, then shorter versions, so something is always found.
+    queries = [q for q in dict.fromkeys([search_terms, " ".join(words[:2]), words[-1] if words else "",
+                                         words[0] if words else "", "nature"]) if q.strip()]
     video = None
     for query in queries:
         video = _pexels_pick(query, seconds, aspect_ratio, used_ids)

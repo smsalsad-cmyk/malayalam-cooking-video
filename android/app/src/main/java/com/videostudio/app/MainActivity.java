@@ -1,4 +1,4 @@
-package com.cookvideo.app;
+package com.videostudio.app;
 
 import android.Manifest;
 import android.app.Activity;
@@ -19,6 +19,8 @@ import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -32,18 +34,21 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * A small Android shell around the Cooking Video Maker server.
+ * Universal AI Video Studio: a small Android shell around the studio server.
  * First start: asks for the server address (your PC on Wi-Fi, or a cloud server).
  * Then it shows the app from that server and saves finished videos to the phone.
  */
 public class MainActivity extends Activity {
 
-    private static final String PREFS = "cookvideo";
+    private static final String PREFS = "videostudio";
     private static final String KEY_SERVER = "server_url";
     private static final int BRAND = Color.parseColor("#B4432B");
 
+    private static final int PICK_PHOTO = 2;
+
     private WebView webView;
     private String serverUrl;
+    private ValueCallback<Uri[]> photoCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,7 +83,7 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(Color.parseColor("#FBF7F2"));
 
         TextView title = new TextView(this);
-        title.setText("Cooking Video Maker");
+        title.setText("Universal AI Video Studio");
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.parseColor("#2A211C"));
@@ -155,10 +160,10 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " CookVideoApp");
+        s.setUserAgentString(s.getUserAgentString() + " VideoStudioApp");
         CookieManager.getInstance().setAcceptCookie(true);
 
-        webView.addJavascriptInterface(new Bridge(), "CookVideoApp");
+        webView.addJavascriptInterface(new Bridge(), "VideoStudioApp");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -179,6 +184,26 @@ public class MainActivity extends Activity {
             }
         });
 
+        // Needed for confirm() dialogs and for choosing a photo from the phone.
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (photoCallback != null) photoCallback.onReceiveValue(null);
+                photoCallback = callback;
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("image/*");
+                try {
+                    startActivityForResult(Intent.createChooser(pick, "Choose a photo"), PICK_PHOTO);
+                } catch (Exception e) {
+                    photoCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) ->
                 download(url, contentDisposition, mimeType));
 
@@ -196,7 +221,7 @@ public class MainActivity extends Activity {
         }
         boolean isVideo = mimeType != null && mimeType.startsWith("video");
         String stamp = String.valueOf(System.currentTimeMillis() / 1000);
-        String name = (isVideo ? "cooking-video-" : "cooking-video-subtitles-") + stamp
+        String name = (isVideo ? "ai-video-" : "ai-video-subtitles-") + stamp
                 + (isVideo ? ".mp4" : ".srt");
         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
         req.setMimeType(mimeType);
@@ -207,6 +232,15 @@ public class MainActivity extends Activity {
         ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
         Toast.makeText(this, isVideo ? "Saving video to Movies folder" : "Saving subtitles to Downloads",
                 Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_PHOTO && photoCallback != null) {
+            photoCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            photoCallback = null;
+        }
     }
 
     /** Lets the web page ask to change the server address. */

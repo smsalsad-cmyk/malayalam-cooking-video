@@ -1,8 +1,8 @@
-"""Step 1: turn a Malayalam or English prompt into a scene-by-scene cooking script.
+"""Step 1: turn a Malayalam or English idea into a scene-by-scene video script, and edit it later.
 
 Google Gemini (free tier) reads Malayalam directly, so no separate translation step is
-needed. Scene descriptions and stock-video search words are in English; narration is
-written in the language the user picks.
+needed. Picture descriptions and stock-video search words are in English; narration is
+written in the language the user picks. Works for any topic, not only cooking.
 """
 
 from __future__ import annotations
@@ -16,39 +16,54 @@ LANG_NAMES = {"ml": "Malayalam (Malayalam script)", "en": "simple, warm English"
 
 class Scene(BaseModel):
     visual_prompt: str = Field(
-        description="English description of what the camera shows in this shot."
+        description="English description of the picture for this scene, detailed enough for an AI image generator."
     )
-    narration: str = Field(description="What the voiceover says during this shot.")
+    narration: str = Field(description="What the voiceover says during this scene.")
     search_terms: str = Field(
         default="",
-        description="2 to 4 simple English words to find a matching real stock video, e.g. 'frying onions pan'.",
+        description="2 to 4 simple English words to find a matching real stock video, e.g. 'city street night'.",
     )
 
 
-class CookingScript(BaseModel):
+class VideoScript(BaseModel):
     title: str = Field(description="Video title in the narration language.")
     title_en: str = Field(description="Video title in English.")
     scenes: list[Scene]
 
 
-SYSTEM_PROMPT = """You write short cooking videos for YouTube Shorts, Instagram Reels and YouTube.
-The viewer is a home cook. Keep the recipe correct, practical and easy to follow.
+SCENE_RULES = """For each scene:
+- visual_prompt: one English paragraph describing a single picture for an AI image generator:
+  the subject, the action, the place, the light and the camera angle. Keep the same style,
+  people and place in every scene so the video looks like one story. Never ask for text,
+  letters, labels or logos in the picture.
+- narration: what the voice says during that scene, in {lang}. One or two short sentences
+  that a person can say in about {scene_seconds} seconds. Do not repeat the visual description.
+- search_terms: 2 to 4 simple English words to find a real stock video of this scene,
+  for example "chopping onions", "beach sunset", "office laptop typing". Use common words
+  that stock video sites have, not rare names."""
+
+SYSTEM_PROMPT = """You write short videos for YouTube, Instagram Reels and WhatsApp status.
+The topic can be anything: cooking, travel, tips, a product, a story, a greeting, education.
+Keep facts correct, practical and easy to follow.
 
 You receive the user's idea, which may be in Malayalam or English.
 
-Write the video as a list of scenes. For each scene:
-- visual_prompt: one short English sentence describing the shot: the food, the action
-  (chopping, frying, pouring) and the utensils.
-- narration: what the voice says during that shot, in {lang}. One or two short sentences
-  that a person can say in about {scene_seconds} seconds. Mention quantities and times
-  where they matter. Do not repeat the visual description word for word.
-- search_terms: 2 to 4 simple English words to find a real stock video of this shot,
-  for example "chopping onions", "frying spices pan", "pouring coconut milk", "rice curry plate".
-  Use common words that stock sites have, not rare dish names.
+Write the video as a list of scenes.
+""" + SCENE_RULES + """
 
-The first scene shows the finished dish and says what we are making. The last scene shows
-the dish served and ends with a short friendly line.
+The first scene grabs attention and says what the video is about. The last scene ends with
+a short friendly closing line.
 Write about {n_scenes} scenes."""
+
+EDIT_PROMPT = """You edit an existing short video script. You receive the current script as JSON
+and the user's change request (in Malayalam or English).
+
+Return the complete updated script in the same format.
+- Change only what the user asks for. Copy every other scene exactly, word for word, so it
+  does not have to be made again.
+- You may add, remove or reorder scenes if the user asks.
+- Narration stays in {lang} unless the user asks for another language.
+""" + SCENE_RULES
 
 
 def write_script(
@@ -56,22 +71,31 @@ def write_script(
     narration_lang: str = "ml",
     target_seconds: int = 60,
     scene_seconds: int = 7,
-) -> CookingScript:
-    """Ask Gemini for a structured cooking script."""
+) -> VideoScript:
+    """Ask Gemini for a structured video script."""
     if narration_lang not in LANG_NAMES:
         raise ValueError(f"narration_lang must be one of {list(LANG_NAMES)}")
-
     if config.mock_mode():
-        return _mock_script(user_prompt, narration_lang)
+        return _mock_script(narration_lang)
 
     n_scenes = max(3, round(target_seconds / scene_seconds))
     system = SYSTEM_PROMPT.format(
         lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes
     )
-    return _gemini_script(user_prompt, system)
+    return _gemini(user_prompt, system)
 
 
-def _gemini_script(user_prompt: str, system: str) -> CookingScript:
+def edit_script(script: VideoScript, instruction: str, narration_lang: str = "ml",
+                scene_seconds: int = 7) -> VideoScript:
+    """Ask Gemini to change an existing script according to the user's request."""
+    if config.mock_mode():
+        return _mock_edit(script, instruction)
+    system = EDIT_PROMPT.format(lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds)
+    content = f"Current script:\n{script.model_dump_json(indent=1)}\n\nChange request:\n{instruction}"
+    return _gemini(content, system)
+
+
+def _gemini(contents: str, system: str) -> VideoScript:
     """Google Gemini free tier with a JSON schema."""
     from google import genai
     from google.genai import types
@@ -80,25 +104,25 @@ def _gemini_script(user_prompt: str, system: str) -> CookingScript:
     try:
         response = client.models.generate_content(
             model=config.GEMINI_MODEL,
-            contents=user_prompt,
+            contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system,
                 response_mime_type="application/json",
-                response_schema=CookingScript,
+                response_schema=VideoScript,
             ),
         )
     except Exception as e:
         if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
             raise RuntimeError("Gemini free limit reached. Please wait a minute (or until tomorrow) and try again.") from e
         raise
-    if isinstance(response.parsed, CookingScript):
+    if isinstance(response.parsed, VideoScript):
         return response.parsed
     if not response.text:
         raise RuntimeError("Gemini returned an empty script. Please change the prompt and try again.")
-    return CookingScript.model_validate_json(response.text)
+    return VideoScript.model_validate_json(response.text)
 
 
-def _mock_script(user_prompt: str, narration_lang: str) -> CookingScript:
+def _mock_script(narration_lang: str) -> VideoScript:
     """Fixed script used when MOCK_MODE=1, so the app can be tested without API keys."""
     if narration_lang == "ml":
         lines = [
@@ -122,9 +146,15 @@ def _mock_script(user_prompt: str, narration_lang: str) -> CookingScript:
         "Chicken pieces and red masala stirred in the pan with a wooden spoon, bubbling.",
         "Curry served on a banana leaf with white rice, slow camera push in.",
     ]
-    return CookingScript(
-        title=title,
-        title_en="Kerala Chicken Curry",
-        scenes=[Scene(visual_prompt=v, narration=n, search_terms=t)
-                for v, n, t in zip(shots, lines, ["chicken curry", "chopping onions", "cooking curry pan", "rice curry"])],
+    terms = ["chicken curry", "chopping onions", "cooking curry pan", "rice curry"]
+    return VideoScript(
+        title=title, title_en="Kerala Chicken Curry",
+        scenes=[Scene(visual_prompt=v, narration=n, search_terms=t) for v, n, t in zip(shots, lines, terms)],
     )
+
+
+def _mock_edit(script: VideoScript, instruction: str) -> VideoScript:
+    """Offline edit: changes only the last scene's narration, like a real targeted edit."""
+    scenes = [s.model_copy() for s in script.scenes]
+    scenes[-1] = scenes[-1].model_copy(update={"narration": scenes[-1].narration + " " + instruction[:60]})
+    return script.model_copy(update={"scenes": scenes})

@@ -16,6 +16,7 @@ SUBTITLE_FONT = "Noto Sans Malayalam"
 MAX_PARALLEL_CLIPS = int(os.getenv("MAX_PARALLEL_CLIPS", "4"))
 
 # Everything below is free.
+# Pictures: Pollinations (Flux). Optional free key from https://enter.pollinations.ai -> POLLINATIONS_KEY
 # Script: Google Gemini free tier (key from https://aistudio.google.com, no card needed)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Voice: Microsoft Edge neural voices (free, no key)
@@ -23,7 +24,7 @@ EDGE_VOICES = {
     "ml": os.getenv("EDGE_VOICE_ML", "ml-IN-SobhanaNeural"),  # or ml-IN-MidhunNeural (male)
     "en": os.getenv("EDGE_VOICE_EN", "en-IN-NeerjaNeural"),   # or en-IN-PrabhatNeural (male)
 }
-# Clips: real stock cooking videos from Pexels (free key from https://www.pexels.com/api)
+# Clips: real stock videos from Pexels (free key from https://www.pexels.com/api)
 PEXELS_SEARCH_URL = "https://api.pexels.com/v1/videos/search"
 
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(ROOT / "output")))

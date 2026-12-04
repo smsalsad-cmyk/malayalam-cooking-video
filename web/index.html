@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cooking Video Maker</title>
+<title>AI Video Studio</title>
 <meta name="theme-color" content="#b4432b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cook Video">
+<meta name="apple-mobile-web-app-title" content="Video Studio">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -32,16 +32,18 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body {
     font-family: "Inter", "Noto Sans Malayalam", system-ui, sans-serif; font-size: 16px; line-height: 1.5;
-    padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+    padding: env(safe-area-inset-top) 16px calc(110px + env(safe-area-inset-bottom));
     max-width: 560px; margin: 0 auto;
   }
   header { display: flex; align-items: center; gap: 10px; padding: 18px 0 8px; }
   header img { width: 36px; height: 36px; border-radius: 9px; }
-  header h1 { font-size: 20px; margin: 0; }
+  header h1 { font-size: 20px; margin: 0; flex: 1; }
   header small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+  header button { border: 0; background: var(--soft); color: var(--text); font: inherit; font-size: 14px;
+    border-radius: 10px; padding: 8px 12px; cursor: pointer; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
   label.title { display: block; font-weight: 600; margin: 0 0 8px; }
-  textarea, input[type=password] {
+  textarea, input[type=password], input[type=text] {
     width: 100%; font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 12px; padding: 12px;
   }
@@ -49,39 +51,54 @@
   .seg { display: flex; gap: 6px; background: var(--soft); padding: 4px; border-radius: 12px; }
   .seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
     padding: 10px 4px; border-radius: 9px; cursor: pointer; }
-  .seg button small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .seg button small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
   .seg button[aria-pressed="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .row { margin-top: 14px; }
   input[type=range] { width: 100%; accent-color: var(--brand); }
   .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font: inherit; font-weight: 700;
     background: var(--brand); color: var(--brand-text); cursor: pointer; margin-top: 14px; text-align: center; text-decoration: none; }
   .btn.secondary { background: var(--soft); color: var(--text); }
+  .btn.small { padding: 10px; font-size: 14px; margin-top: 8px; border-radius: 11px; }
   .btn:disabled { opacity: .5; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btns > * { flex: 1 1 40%; }
   .muted { color: var(--muted); font-size: 14px; }
-  .err { color: var(--err); font-size: 14px; margin-top: 10px; }
-  .scene { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
-  .scene:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
-  .scene .num { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
-  .scene .num button { border: 0; background: none; color: var(--err); font: inherit; font-size: 13px; cursor: pointer; }
-  .scene textarea { min-height: 70px; margin-top: 6px; }
-  details { margin-top: 6px; font-size: 14px; }
+  .err { color: var(--err); font-size: 14px; margin-top: 8px; }
+  .ok { color: var(--ok); font-size: 13px; font-weight: 600; }
+  .scene-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .scene-head b { font-size: 15px; }
+  .scene-head button { border: 0; background: none; color: var(--err); font: inherit; font-size: 13px; cursor: pointer; }
+  .media { margin: 10px 0; border-radius: 12px; overflow: hidden; background: var(--soft);
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+  .media.r916 { aspect-ratio: 9 / 16; max-height: 48vh; } .media.r169 { aspect-ratio: 16 / 9; } .media.r11 { aspect-ratio: 1; max-height: 48vh; }
+  .media img, .media video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+  .scene textarea { min-height: 70px; }
+  details { margin-top: 8px; font-size: 14px; }
   details summary { color: var(--muted); cursor: pointer; }
-  .bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; margin: 12px 0 8px; }
+  details textarea, details input { margin-top: 6px; font-size: 14px; }
+  .bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; margin: 10px 0 6px; }
   .bar > div { height: 100%; width: 0; background: var(--brand); transition: width .5s; }
-  video { width: 100%; border-radius: 12px; background: #000; max-height: 70vh; }
+  video.final { width: 100%; border-radius: 12px; background: #000; max-height: 70vh; }
   .hidden { display: none !important; }
   .check { display: flex; gap: 8px; align-items: center; }
   .check input { width: 20px; height: 20px; accent-color: var(--brand); }
   .tip { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .list-item { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .list-item:first-child { border-top: 0; }
+  #jobBox { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+  #jobBox > div { max-width: 528px; margin: 0 auto; }
+  .sticky { position: sticky; bottom: 8px; }
 </style>
 </head>
 <body>
 <header>
   <img src="icons/icon-192.png" alt="">
-  <h1>Cooking Video Maker<small>മലയാളം · English</small></h1>
+  <h1>Universal AI Video Studio<small>One idea. Unlimited creative possibilities.</small></h1>
+  <button id="homeBtn" class="hidden">My videos</button>
 </header>
 
-<div id="mockNote" class="tip hidden">Test mode: test pictures and tones, no API cost.</div>
+<div id="mockNote" class="tip hidden">Test mode: test pictures and tones, no keys needed.</div>
 
 <!-- Login -->
 <section id="login" class="card hidden">
@@ -91,11 +108,22 @@
   <div id="loginErr" class="err"></div>
 </section>
 
-<!-- Step 1: idea -->
-<section id="create" class="hidden">
+<!-- Home: new video + recent videos -->
+<section id="home" class="hidden">
   <div class="card">
-    <label class="title" for="prompt">What should the video show?</label>
-    <textarea id="prompt" placeholder="ഉദാ: നാടൻ ചിക്കൻ കറി ഉണ്ടാക്കുന്ന വിധം&#10;e.g. Kerala fish curry with coconut milk"></textarea>
+    <label class="title" for="prompt">What is your video about?</label>
+    <textarea id="prompt" placeholder="ഉദാ: മൂന്നാറിലേക്ക് ഒരു യാത്ര&#10;e.g. 5 tips to save money, or Kerala fish curry recipe"></textarea>
+    <div class="row">
+      <label class="title">Pictures</label>
+      <div class="seg" data-name="source">
+        <button data-v="stock" aria-pressed="true">Stock videos<small>real video clips</small></button>
+        <button data-v="image" aria-pressed="false">AI pictures<small>made for each scene</small></button>
+      </div>
+    </div>
+    <div class="row" id="styleRow" style="display:none">
+      <label class="title" for="style">Picture style (optional)</label>
+      <input id="style" type="text" placeholder="e.g. realistic photo, cartoon, watercolor, Kerala village">
+    </div>
     <div class="row">
       <label class="title">Voice and subtitles</label>
       <div class="seg" data-name="lang">
@@ -104,64 +132,71 @@
       </div>
     </div>
     <div class="row">
-      <label class="title">Format</label>
+      <label class="title">Aspect ratio</label>
       <div class="seg" data-name="aspect">
-        <button data-v="9:16" aria-pressed="true">Reels / Shorts</button>
-        <button data-v="16:9" aria-pressed="false">YouTube</button>
-        <button data-v="1:1" aria-pressed="false">Square</button>
+        <button data-v="9:16" aria-pressed="true">9:16</button>
+        <button data-v="16:9" aria-pressed="false">16:9</button>
+        <button data-v="1:1" aria-pressed="false">1:1</button>
       </div>
     </div>
     <div class="row">
       <label class="title" for="secs">Length: <span id="secsVal">60</span> seconds</label>
-      <input id="secs" type="range" min="20" max="120" step="10" value="60">
+      <input id="secs" type="range" min="15" max="180" step="15" value="60">
     </div>
     <div class="row check">
       <input id="subs" type="checkbox" checked><label for="subs">Add subtitles</label>
     </div>
-    <p class="muted" id="cost">Cost: free</p>
-    <button class="btn" id="scriptBtn">1. Write script</button>
-    <div id="createErr" class="err"></div>
+    <p class="muted">Cost: free</p>
+    <button class="btn" id="scriptBtn">Write script</button>
+    <div id="homeErr" class="err"></div>
+  </div>
+  <div class="card" id="recentCard">
+    <label class="title">My videos</label>
+    <div id="recent"><p class="muted">No videos yet.</p></div>
   </div>
 </section>
 
-<!-- Step 2: check script -->
-<section id="review" class="hidden">
+<!-- Project: scene by scene -->
+<section id="proj" class="hidden">
   <div class="card">
-    <h2 id="title" style="margin:0 0 4px;font-size:20px"></h2>
-    <p class="muted" style="margin-top:0">Check each line. You can change the words before making the video.</p>
-    <div id="scenes"></div>
-    <button class="btn" id="videoBtn">2. Make video</button>
-    <button class="btn secondary" id="backBtn">Back</button>
-    <div id="reviewErr" class="err"></div>
+    <h2 id="pTitle" style="margin:0 0 4px;font-size:20px"></h2>
+    <p class="muted" style="margin:0">Make each scene, check it, and change it if needed. Then join them into one video.</p>
+    <p class="muted" id="pStatus" style="margin:6px 0 0"></p>
   </div>
-</section>
+  <div id="scenes"></div>
 
-<!-- Step 3: progress -->
-<section id="working" class="hidden">
-  <div class="card">
-    <label class="title">Making your video…</label>
-    <div class="bar"><div id="barFill"></div></div>
-    <p class="muted" id="status">Starting</p>
-    <p class="muted">This takes about a minute. You can lock the phone; come back to this app later.</p>
-  </div>
-</section>
-
-<!-- Step 4: result -->
-<section id="result" class="hidden">
-  <div class="card">
-    <video id="player" controls playsinline></video>
-    <a class="btn" id="dl" download="cooking-video.mp4">Download video</a>
-    <button class="btn secondary" id="shareBtn">Share</button>
-    <a class="btn secondary" id="srt" download="cooking-video.srt">Download subtitles (.srt)</a>
-    <button class="btn secondary" id="newBtn">Make another video</button>
-    <p class="muted" id="pexelsCredit" style="text-align:center">Stock videos provided by <a href="https://www.pexels.com" style="color:var(--muted)">Pexels</a></p>
-    <p class="muted inApp hidden" style="text-align:center">Videos are saved in your phone's Movies folder.</p>
+  <div class="card" id="finalCard">
+    <label class="title">Full video</label>
+    <div id="finalBox" class="hidden">
+      <video id="player" class="final" controls playsinline></video>
+      <div class="btns">
+        <a class="btn small" id="dl">Download video</a>
+        <a class="btn small secondary" id="srt">Subtitles (.srt)</a>
+      </div>
+      <button class="btn small secondary hidden" id="shareBtn">Share</button>
+    </div>
+    <button class="btn" id="renderBtn">Make all scenes and join</button>
+    <div class="row">
+      <label class="title" for="editText">Change the video with a prompt</label>
+      <textarea id="editText" style="min-height:70px" placeholder="e.g. make the ending funnier, add a scene about prices, use English for scene 2"></textarea>
+      <button class="btn secondary" id="editBtn">Apply change</button>
+      <p class="muted" style="margin:6px 0 0">Only the scenes that change are made again.</p>
+    </div>
+    <p class="muted" id="credit" style="text-align:center">Stock videos provided by <a href="https://www.pexels.com" style="color:var(--muted)">Pexels</a></p>
   </div>
 </section>
 
 <p class="muted inApp hidden" style="text-align:center;margin-top:24px">
   <a href="#" id="changeServer" style="color:var(--muted)">Change server address</a>
 </p>
+
+<input type="file" id="photoInput" accept="image/*" class="hidden">
+
+<div id="jobBox" class="hidden"><div>
+  <b id="jobTitle">Working…</b>
+  <div class="bar"><div id="barFill"></div></div>
+  <span class="muted" id="jobMsg"></span>
+</div></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -171,128 +206,229 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 let password = store.get("pw") || "";
-let script = null;
-let lastLang = "ml";
-const inApp = /CookVideoApp/.test(navigator.userAgent) && window.CookVideoApp;
+let P = null;          // the open project
+let busy = false;
+const bridge = window.VideoStudioApp || window.KazhchaApp || window.CookVideoApp;
+const inApp = /VideoStudioApp|KazhchaApp|CookVideoApp/.test(navigator.userAgent) && bridge;
 if (inApp) {
   document.querySelectorAll(".inApp").forEach((e) => e.classList.remove("hidden"));
-  $("changeServer").onclick = (e) => { e.preventDefault(); window.CookVideoApp.changeServer(); };
+  $("changeServer").onclick = (e) => { e.preventDefault(); bridge.changeServer(); };
 }
 
 function show(id) {
-  for (const s of ["login", "create", "review", "working", "result"]) $(s).classList.toggle("hidden", s !== id);
-  window.scrollTo(0, 0);
+  for (const s of ["login", "home", "proj"]) $(s).classList.toggle("hidden", s !== id);
+  $("homeBtn").classList.toggle("hidden", id !== "proj");
 }
-function segValue(name) {
-  return document.querySelector(`.seg[data-name="${name}"] [aria-pressed="true"]`).dataset.v;
+function segValue(name) { return document.querySelector(`.seg[data-name="${name}"] [aria-pressed="true"]`).dataset.v; }
+function bindSeg(seg, onChange) {
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    onChange && onChange(b.dataset.v);
+  });
 }
-document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+document.querySelectorAll("#home .seg").forEach((s) => bindSeg(s, () => {
+  $("styleRow").style.display = segValue("source") === "image" ? "" : "none";
 }));
+$("secs").addEventListener("input", () => { $("secsVal").textContent = $("secs").value; });
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = (name, dl) => `api/projects/${P.id}/files/${encodeURIComponent(name)}?key=${encodeURIComponent(password)}${dl ? "&download=true" : ""}`;
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts, headers: { "Content-Type": "application/json", "X-App-Password": password, ...(opts.headers || {}) },
-  });
+  const headers = { "X-App-Password": password, ...(opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}) };
+  const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) { store.del("pw"); password = ""; show("login"); throw new Error("Please enter the password."); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`);
   return data;
 }
 
-function updateCost() { $("secsVal").textContent = $("secs").value; }
-$("secs").addEventListener("input", updateCost);
-
+// ---- login and home ----
 $("loginBtn").onclick = async () => {
   password = $("pw").value; $("loginErr").textContent = "";
   try { await api("api/login", { method: "POST" }); store.set("pw", password); start(); }
-  catch (e) { $("loginErr").textContent = "Wrong password."; }
+  catch { $("loginErr").textContent = "Wrong password."; }
 };
+$("homeBtn").onclick = () => { store.del("project"); goHome(); };
+
+async function goHome() {
+  show("home");
+  try {
+    const items = await api("api/projects");
+    $("recent").innerHTML = items.length ? items.map((p) =>
+      `<div class="list-item" data-id="${p.id}"><span>${esc(p.title)}</span><span class="muted">${p.aspect} · ${p.scenes} scenes${p.final ? " · ✓" : ""}</span></div>`).join("")
+      : '<p class="muted">No videos yet.</p>';
+    $("recent").querySelectorAll(".list-item").forEach((el) => el.onclick = () => openProject(el.dataset.id));
+  } catch {}
+}
 
 $("scriptBtn").onclick = async () => {
-  const prompt = $("prompt").value.trim(); $("createErr").textContent = "";
-  if (prompt.length < 2) { $("createErr").textContent = "Please type what the video should show."; return; }
+  const prompt = $("prompt").value.trim(); $("homeErr").textContent = "";
+  if (prompt.length < 2) { $("homeErr").textContent = "Please type what the video is about."; return; }
   const btn = $("scriptBtn"); btn.disabled = true; btn.textContent = "Writing script…";
-  lastLang = segValue("lang");
   try {
-    script = await api("api/script", { method: "POST", body: JSON.stringify({ prompt, lang: lastLang, seconds: +$("secs").value }) });
-    renderScript(); show("review");
-  } catch (e) { $("createErr").textContent = e.message; }
-  btn.disabled = false; btn.textContent = "1. Write script";
+    P = await api("api/projects", { method: "POST", body: JSON.stringify({
+      prompt, lang: segValue("lang"), aspect: segValue("aspect"), seconds: +$("secs").value,
+      subtitles: $("subs").checked, source: segValue("source"), style: $("style").value.trim() }) });
+    store.set("project", P.id); $("prompt").value = ""; renderProject(); show("proj"); window.scrollTo(0, 0);
+  } catch (e) { $("homeErr").textContent = e.message; }
+  btn.disabled = false; btn.textContent = "Write script";
 };
 
-function renderScript() {
-  $("title").textContent = script.title;
+async function openProject(id) {
+  try { P = await api(`api/projects/${id}`); store.set("project", id); renderProject(); show("proj"); window.scrollTo(0, 0); }
+  catch (e) { store.del("project"); goHome(); }
+}
+
+// ---- project screen ----
+const ratioClass = () => ({ "9:16": "r916", "16:9": "r169", "1:1": "r11" }[P.aspect]);
+
+function renderProject() {
+  $("pTitle").textContent = P.title;
+  const done = P.scenes.filter((s) => s.part).length;
+  $("pStatus").textContent = `${P.aspect} · ${done} of ${P.scenes.length} scenes made`;
   const box = $("scenes"); box.innerHTML = "";
-  script.scenes.forEach((sc, i) => {
-    const d = document.createElement("div"); d.className = "scene";
-    d.innerHTML = `<div class="num"><span>Scene ${i + 1}</span><button type="button">Remove</button></div>
-      <textarea class="narr"></textarea>
-      <details><summary>Picture description (English)</summary><textarea class="vis"></textarea></details>`;
-    d.querySelector(".narr").value = sc.narration;
-    d.querySelector(".vis").value = sc.visual_prompt;
-    d.querySelector(".num button").onclick = () => { readScript(); script.scenes.splice(i, 1); renderScript(); };
-    box.appendChild(d);
-  });
-}
-function readScript() {
-  const items = [...document.querySelectorAll("#scenes .scene")];
-  script.scenes = items.map((d) => ({ narration: d.querySelector(".narr").value.trim(), visual_prompt: d.querySelector(".vis").value.trim() }))
-    .filter((s) => s.narration && s.visual_prompt);
-}
-$("backBtn").onclick = () => show("create");
-
-$("videoBtn").onclick = async () => {
-  readScript(); $("reviewErr").textContent = "";
-  if (!script.scenes.length) { $("reviewErr").textContent = "The script needs at least one scene."; return; }
-  try {
-    const job = await api("api/videos", { method: "POST", body: JSON.stringify({
-      script, lang: lastLang, aspect: segValue("aspect"), subtitles: $("subs").checked }) });
-    store.set("job", job.id); watch(job.id);
-  } catch (e) { $("reviewErr").textContent = e.message; }
-};
-
-async function watch(id) {
-  show("working");
-  while (true) {
-    let job;
-    try { job = await api(`api/videos/${id}`); }
-    catch (e) { $("status").textContent = e.message; store.del("job"); setTimeout(() => show("create"), 3000); return; }
-    $("barFill").style.width = `${Math.round(job.progress * 100)}%`;
-    $("status").textContent = job.message;
-    if (job.status === "done") { store.del("job"); showResult(id); return; }
-    if (job.status === "failed") { store.del("job"); $("reviewErr").textContent = job.message; show("review"); return; }
-    await new Promise((r) => setTimeout(r, 3000));
+  P.scenes.forEach((s, i) => box.appendChild(sceneCard(s, i)));
+  const next = P.scenes.findIndex((s) => !s.part);
+  $("renderBtn").textContent = P.final ? "Video is up to date" : (done ? "Make the rest and join" : "Make all scenes and join");
+  $("renderBtn").disabled = !!P.final || busy;
+  $("finalBox").classList.toggle("hidden", !P.final);
+  if (P.final) {
+    const v = fileUrl(P.final);
+    if (!$("player").src.endsWith(v)) $("player").src = v;
+    $("dl").href = fileUrl(P.final, true);
+    $("srt").href = fileUrl(P.final.replace(/\.mp4$/, ".srt"), true);
+    $("srt").classList.toggle("hidden", !P.subtitles);
+    $("shareBtn").classList.toggle("hidden", !!inApp || !navigator.canShare);
+  }
+  $("credit").classList.toggle("hidden", !P.scenes.some((s) => s.source === "stock"));
+  $("editBtn").disabled = busy;
+  if (next >= 0 && !busy) {
+    const b = box.querySelectorAll(".make")[next];
+    if (b) { b.classList.remove("secondary"); }
   }
 }
 
-function showResult(id) {
-  const base = `api/videos/${id}/file?key=${encodeURIComponent(password)}`;
-  $("player").src = base; $("dl").href = base; $("srt").href = `${base}&kind=srt`;
-  $("srt").classList.toggle("hidden", !$("subs").checked);
-  $("shareBtn").classList.toggle("hidden", !!inApp || !navigator.canShare);
-  $("shareBtn").onclick = async () => {
-    try {
-      const blob = await (await fetch(base)).blob();
-      const file = new File([blob], "cooking-video.mp4", { type: "video/mp4" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: script?.title || "Cooking video" });
-      else alert("Sharing is not supported here. Please use Download.");
-    } catch {}
+function sceneCard(s, i) {
+  const d = document.createElement("div"); d.className = "card scene";
+  let media = '<span>Not made yet</span>';
+  if (s.part) media = `<video src="${fileUrl(s.part)}" controls playsinline preload="metadata"></video>`;
+  else if (s.image && s.source !== "stock") media = `<img src="${fileUrl(s.image)}" alt="">`;
+  d.innerHTML = `
+    <div class="scene-head"><b>Scene ${i + 1}</b>
+      <span>${s.part ? '<span class="ok">✓ made</span>' : ""} <button type="button" class="del">Remove</button></span></div>
+    <div class="media ${ratioClass()}">${media}</div>
+    <textarea class="narr" aria-label="What the voice says"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div class="seg src">
+        <button data-v="stock" aria-pressed="${s.source === "stock"}">Stock video</button>
+        <button data-v="image" aria-pressed="${s.source === "image"}">AI picture</button>
+        <button data-v="photo" aria-pressed="${s.source === "photo"}">My photo</button>
+      </div>
+    </div>
+    <details><summary>Picture description and search words</summary>
+      <textarea class="vis" aria-label="Picture description (English)"></textarea>
+      <input class="terms" type="text" aria-label="Stock video search words" placeholder="Stock video search words">
+    </details>
+    <div class="btns">
+      <button class="btn small secondary make">${s.part ? "Remake scene" : "Make this scene"}</button>
+      <button class="btn small secondary pic ${s.source === "image" ? "" : "hidden"}">${s.image ? "New picture" : "Make picture"}</button>
+      <button class="btn small secondary up ${s.source === "photo" ? "" : "hidden"}">${s.image && s.source === "photo" ? "Change photo" : "Upload photo"}</button>
+    </div>
+    ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}`;
+  d.querySelector(".narr").value = s.narration;
+  d.querySelector(".vis").value = s.visual_prompt;
+  d.querySelector(".terms").value = s.search_terms;
+
+  const save = async (fields) => {
+    try { P = await api(`api/projects/${P.id}/scenes/${i}`, { method: "PATCH", body: JSON.stringify(fields) }); renderProject(); }
+    catch (e) { alertBox(e.message); }
   };
-  show("result");
+  d.querySelector(".narr").onchange = (e) => save({ narration: e.target.value });
+  d.querySelector(".vis").onchange = (e) => save({ visual_prompt: e.target.value });
+  d.querySelector(".terms").onchange = (e) => save({ search_terms: e.target.value });
+  bindSeg(d.querySelector(".src"), (v) => {
+    if (v === "photo" && !(s.image && s.source === "photo")) { pickPhoto(i); return; }
+    save({ source: v });
+  });
+  d.querySelector(".del").onclick = async () => {
+    if (!confirm(`Remove scene ${i + 1}?`)) return;
+    try { P = await api(`api/projects/${P.id}/scenes/${i}`, { method: "DELETE" }); renderProject(); } catch (e) { alertBox(e.message); }
+  };
+  d.querySelector(".make").onclick = () => runJob(`api/projects/${P.id}/scenes/${i}/render`, `Making scene ${i + 1}`, i);
+  d.querySelector(".pic").onclick = () => runJob(`api/projects/${P.id}/scenes/${i}/image`, `Making picture ${i + 1}`, i);
+  d.querySelector(".up").onclick = () => pickPhoto(i);
+  return d;
 }
-$("newBtn").onclick = () => { $("prompt").value = ""; show("create"); };
+
+let photoScene = 0;
+function pickPhoto(i) { photoScene = i; $("photoInput").value = ""; $("photoInput").click(); }
+$("photoInput").onchange = async () => {
+  const f = $("photoInput").files[0]; if (!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  try { P = await api(`api/projects/${P.id}/scenes/${photoScene}/photo`, { method: "POST", body: fd }); renderProject(); }
+  catch (e) { alertBox(e.message); }
+};
+
+$("renderBtn").onclick = () => runJob(`api/projects/${P.id}/render`, "Making the video");
+$("editBtn").onclick = () => {
+  const t = $("editText").value.trim(); if (t.length < 2) return;
+  runJob(`api/projects/${P.id}/edit`, "Changing the video", null, { instruction: t }, () => { $("editText").value = ""; });
+};
+$("shareBtn").onclick = async () => {
+  try {
+    const blob = await (await fetch(fileUrl(P.final))).blob();
+    const file = new File([blob], "ai-video-studio.mp4", { type: "video/mp4" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: P.title });
+  } catch {}
+};
+
+function alertBox(msg) { $("jobBox").classList.remove("hidden"); $("jobTitle").textContent = "Problem"; $("jobMsg").textContent = msg; $("barFill").style.width = "0";
+  setTimeout(() => { if (!busy) $("jobBox").classList.add("hidden"); }, 6000); }
+
+async function runJob(url, title, sceneIdx = null, body = null, onDone = null) {
+  if (busy) return;
+  busy = true; renderProject();
+  $("jobBox").classList.remove("hidden"); $("jobTitle").textContent = title; $("jobMsg").textContent = "Starting"; $("barFill").style.width = "3%";
+  let job;
+  try {
+    job = await api(url, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
+    store.set("job", JSON.stringify({ id: job.id, title, project: P.id }));
+    await watchJob(job.id, title);
+    onDone && onDone();
+  } catch (e) { $("jobMsg").textContent = e.message; $("jobTitle").textContent = "Problem"; }
+  store.del("job"); busy = false;
+  try { P = await api(`api/projects/${P.id}`); } catch {}
+  renderProject();
+  if ($("jobTitle").textContent !== "Problem") $("jobBox").classList.add("hidden");
+  else setTimeout(() => { if (!busy) $("jobBox").classList.add("hidden"); }, 8000);
+  if (sceneIdx !== null) document.querySelectorAll("#scenes .scene")[sceneIdx]?.scrollIntoView({ behavior: "smooth", block: "center" });
+  else if (P.final) $("finalCard").scrollIntoView({ behavior: "smooth" });
+}
+
+async function watchJob(id, title) {
+  $("jobBox").classList.remove("hidden"); $("jobTitle").textContent = title;
+  while (true) {
+    const j = await api(`api/jobs/${id}`);
+    $("barFill").style.width = `${Math.max(3, Math.round(j.progress * 100))}%`;
+    $("jobMsg").textContent = j.message;
+    if (j.status === "done") return;
+    if (j.status === "failed") throw new Error(j.message);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
 
 async function start() {
-  try {
-    const info = await (await fetch("api/info")).json();
-    $("mockNote").classList.toggle("hidden", !info.mock);
-
-  } catch {}
-  updateCost();
-  const job = store.get("job");
-  if (job) watch(job); else show("create");
+  try { const info = await (await fetch("api/info")).json(); $("mockNote").classList.toggle("hidden", !info.mock); } catch {}
+  const pid = store.get("project");
+  if (pid) await openProject(pid); else await goHome();
+  const saved = store.get("job");
+  if (saved && P) {   // the app was closed while something was being made
+    const j = JSON.parse(saved); busy = true; renderProject();
+    try { await watchJob(j.id, j.title); } catch (e) { alertBox(e.message); }
+    store.del("job"); busy = false; P = await api(`api/projects/${P.id}`).catch(() => P); renderProject();
+    $("jobBox").classList.add("hidden");
+  }
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

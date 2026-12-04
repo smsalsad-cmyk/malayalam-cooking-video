@@ -31,12 +31,12 @@ jobs:
         run: gradle --no-daemon assembleRelease
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk CookVideo.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk VideoStudio.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CookVideo-apk
-          path: CookVideo.apk
+          name: VideoStudio.apk
+          path: VideoStudio.apk
 
       # Publish the APK as a GitHub release so it can be downloaded on the phone.
       # main -> "apk-latest"; a pull request -> "apk-preview" (marked as pre-release).
@@ -46,7 +46,7 @@ jobs:
           TAG: ${{ github.ref == 'refs/heads/main' && 'apk-latest' || 'apk-preview' }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ "$TAG" = "apk-latest" ]; then TITLE="Cook Video app (latest)"; EXTRA=""; else TITLE="Cook Video app (preview)"; EXTRA="--prerelease"; fi
+          if [ "$TAG" = "apk-latest" ]; then TITLE="AI Video Studio app (latest)"; EXTRA=""; else TITLE="AI Video Studio app (preview)"; EXTRA="--prerelease"; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" CookVideo.apk --target "$SHA" --title "$TITLE" $EXTRA \
-            --notes "Download CookVideo.apk on your Android phone and open it to install. Build ${{ github.run_number }}."
+          gh release create "$TAG" VideoStudio.apk --target "$SHA" --title "$TITLE" $EXTRA \
+            --notes "Download VideoStudio.apk on your Android phone and open it to install. Build ${{ github.run_number }}."

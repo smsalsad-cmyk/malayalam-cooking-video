@@ -131,45 +131,58 @@ def srt_to_ass(srt: str, size: tuple[int, int]) -> str:
     return header + "\n".join(events) + "\n"
 
 
-def compose(scenes: list[SceneMedia], aspect_ratio: str, out_path: Path, work_dir: Path,
-            subtitles: bool = True) -> Path:
-    """Build the final video and return its path."""
-    size = ASPECT_SIZES[aspect_ratio]
-    work_dir.mkdir(parents=True, exist_ok=True)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    speech_lengths = [media_duration(s.audio) for s in scenes]
-    scene_lengths = [max(2.0, d + TAIL_SECONDS) for d in speech_lengths]
-
-    parts = []
-    for i, (scene, length) in enumerate(zip(scenes, scene_lengths)):
-        part = work_dir / f"part_{i:02}.mp4"
-        _render_scene(scene, length, size, part)
-        parts.append(part)
-
-    (work_dir / "parts.txt").write_text("".join(f"file '{p.name}'\n" for p in parts))
-    joined = work_dir / "joined.mp4"
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-          "-i", "parts.txt", "-c", "copy", joined.name], cwd=work_dir)
-
-    if not subtitles:
-        shutil.copy(joined, out_path)
-        return out_path
-
-    srt = build_srt([s.narration for s in scenes], speech_lengths, scene_lengths)
+def _subtitle_filter(work_dir: Path, srt: str, size: tuple[int, int]) -> str:
+    """Write the subtitle files and fonts into work_dir; return the ffmpeg filter that burns them in."""
     (work_dir / "subs.srt").write_text(srt, encoding="utf-8")
+    (work_dir / "subs.ass").write_text(srt_to_ass(srt, size), encoding="utf-8")
     fonts = work_dir / "fonts"
     fonts.mkdir(exist_ok=True)
     for f in config.FONTS_DIR.glob("*.ttf"):
         shutil.copy(f, fonts / f.name)
-
-    (work_dir / "subs.ass").write_text(srt_to_ass(srt, size), encoding="utf-8")
-    shutil.copy(work_dir / "subs.srt", out_path.with_suffix(".srt"))  # for YouTube upload
     # The "ass" filter with complex shaping draws Malayalam letters correctly.
-    # Run inside work_dir so file names need no path escaping in the filter.
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", joined.name,
-          "-vf", "ass=subs.ass:fontsdir=fonts:shaping=complex",
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy",
-          "final.mp4"], cwd=work_dir)
-    shutil.copy(work_dir / "final.mp4", out_path)
+    return "ass=subs.ass:fontsdir=fonts:shaping=complex"
+
+
+def render_scene(clip: Path, audio: Path, narration: str, aspect_ratio: str, out_path: Path,
+                 subtitles: bool = True) -> tuple[Path, float, float]:
+    """Make one finished scene (picture + voice + its subtitles).
+
+    Returns (path, speech_seconds, scene_seconds). Every scene is encoded the same way,
+    so finished scenes can be joined later without encoding again.
+    """
+    size = ASPECT_SIZES[aspect_ratio]
+    work = out_path.parent / (out_path.stem + "_work")
+    work.mkdir(parents=True, exist_ok=True)
+    speech = media_duration(audio)
+    length = max(2.0, speech + TAIL_SECONDS)
+    raw = work / "raw.mp4"
+    _render_scene(SceneMedia(clip=clip, audio=audio, narration=narration), length, size, raw)
+    if not subtitles:
+        shutil.copy(raw, out_path)
+        return out_path, speech, length
+    vf = _subtitle_filter(work, build_srt([narration], [speech], [length]), size)
+    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw.name, "-vf", vf,
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", "out.mp4"], cwd=work)
+    shutil.copy(work / "out.mp4", out_path)
+    return out_path, speech, length
+
+
+def join_scenes(parts: list[Path], narrations: list[str], speech_lengths: list[float],
+                scene_lengths: list[float], out_path: Path) -> Path:
+    """Join finished scenes into the final MP4 and write a matching .srt caption file."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    work = out_path.parent / (out_path.stem + "_join")
+    work.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for i, part in enumerate(parts):
+        link = work / f"p{i:02}.mp4"
+        shutil.copy(part, link)
+        lines.append(f"file '{link.name}'\n")
+    (work / "parts.txt").write_text("".join(lines))
+    _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+          "-i", "parts.txt", "-c", "copy", "-movflags", "+faststart", "final.mp4"], cwd=work)
+    shutil.copy(work / "final.mp4", out_path)
+    out_path.with_suffix(".srt").write_text(
+        build_srt(narrations, speech_lengths, scene_lengths), encoding="utf-8")
+    shutil.rmtree(work, ignore_errors=True)
     return out_path

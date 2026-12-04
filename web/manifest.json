@@ -1,7 +1,7 @@
 {
-  "name": "Cooking Video Maker",
-  "short_name": "Cook Video",
-  "description": "Make cooking videos from a Malayalam or English idea",
+  "name": "Universal AI Video Studio",
+  "short_name": "Video Studio",
+  "description": "One idea. Unlimited creative possibilities.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

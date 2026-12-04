@@ -1,11 +1,11 @@
 @echo off
 setlocal
-title Cook Video server
+title AI Video Studio server
 REM Double-click this file. It checks everything, installs what it can, then starts the server.
 cd /d "%~dp0"
 
 echo ==================================================
-echo   Cook Video server
+echo   Universal AI Video Studio server
 echo ==================================================
 echo.
 
