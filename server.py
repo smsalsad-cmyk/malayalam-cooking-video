@@ -39,6 +39,7 @@ async def readable_validation_error(request, exc: RequestValidationError):
         field = str(err.get("loc", ["", "?"])[-1])
         parts.append(f"{field}: {err.get('msg', 'not valid')}")
     hint = " The app and the server may be different versions: update both, then close and open the app."
+    print(f"[!!] Bad request to {request.url.path}: {'; '.join(parts)}", flush=True)
     return JSONResponse(status_code=422, content={"detail": "Bad request (" + "; ".join(parts) + ")." + hint})
 
 
