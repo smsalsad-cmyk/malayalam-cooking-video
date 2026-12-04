@@ -129,6 +129,7 @@
       <div class="seg" data-name="source">
         <button data-v="stock" aria-pressed="true">Stock videos<small>real video clips</small></button>
         <button data-v="image" aria-pressed="false">AI pictures<small>made for each scene</small></button>
+        <button data-v="video" aria-pressed="false">AI video<small>beta, needs key</small></button>
       </div>
     </div>
     <div class="row" id="styleRow" style="display:none">
@@ -310,7 +311,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const APP_VERSION = "8";   // must match APP_VERSION in server.py
+const APP_VERSION = "9";   // must match APP_VERSION in server.py
 // In the Android app, values are kept by the app itself (they survive a new server address).
 const appStore = window.VideoStudioApp && window.VideoStudioApp.getValue ? window.VideoStudioApp : null;
 const store = {
@@ -351,7 +352,7 @@ $("tabs").addEventListener("click", (e) => {
   else if (P && store.get("project")) { show("proj"); } else goHome();
 });
 document.querySelectorAll("#home .seg").forEach((s) => bindSeg(s, () => {
-  $("styleRow").style.display = segValue("source") === "image" ? "" : "none";
+  $("styleRow").style.display = segValue("source") !== "stock" ? "" : "none";
   if (s.dataset.name === "lang") loadVoices($("voiceSel"), segValue("lang"), "");
 }));
 
@@ -505,6 +506,7 @@ function sceneCard(s, i) {
         <button data-v="stock" aria-pressed="${s.source === "stock"}" ${stockReady ? "" : "disabled"}>Stock video</button>
         <button data-v="image" aria-pressed="${s.source === "image"}">AI picture</button>
         <button data-v="photo" aria-pressed="${s.source === "photo"}">My photo</button>
+        <button data-v="video" aria-pressed="${s.source === "video"}">AI video</button>
       </div>
     </div>
     <details><summary>Picture description and search words</summary>
@@ -516,6 +518,7 @@ function sceneCard(s, i) {
       <button class="btn small secondary pic ${s.source === "image" ? "" : "hidden"}">${s.image ? "New picture" : "Make picture"}</button>
       <button class="btn small secondary up ${s.source === "photo" ? "" : "hidden"}">${s.image && s.source === "photo" ? "Change photo" : "Upload photo"}</button>
     </div>
+    ${s.note ? `<p class="muted" style="font-size:13px">${esc(s.note)}</p>` : ""}
     ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}`;
   d.querySelector(".narr").value = s.narration;
   d.querySelector(".vis").value = s.visual_prompt;

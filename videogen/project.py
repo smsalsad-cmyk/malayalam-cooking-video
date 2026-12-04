@@ -20,12 +20,12 @@ from pydantic import BaseModel
 
 from . import config, script_writer
 from .compose import join_scenes, render_scene, scene_length
-from .images import generate_image, image_clip
+from .images import generate_image, generate_video, image_clip
 from .script_writer import Scene, VideoScript, describe_image, edit_script, scene_plan, write_script
 from .video_clips import stock_clip
 from .voice import speak
 
-Source = Literal["stock", "image", "photo"]
+Source = Literal["stock", "image", "photo", "video"]
 Progress = Callable[[str, float], None]
 
 _LOCK = threading.RLock()
@@ -42,6 +42,7 @@ class SceneState(Scene):
     speech: float = 0.0
     length: float = 0.0
     error: str | None = None
+    note: str | None = None       # e.g. "AI video was not available, a moving picture was used"
 
 
 class Project(BaseModel):
@@ -345,6 +346,17 @@ def render_one(p: Project, i: int, used_stock: set | None = None) -> Project:
                     used_stock = set()
                 terms = s.search_terms or " ".join(s.visual_prompt.split()[:4])
                 stock_clip(terms, length, p.aspect, clip_path, used_stock)
+            elif s.source == "video":
+                s.note = None
+                try:
+                    generate_video(s.visual_prompt, p.aspect, length, clip_path, p.look(), p.seed + i * 7)
+                except Exception as e:      # no key, no credit, busy: use a moving picture instead
+                    s.note = f"{str(e)[:200]}. A moving AI picture was used instead."
+                    if not (s.image and p.file(s.image).exists()):
+                        p = make_image(p, i)
+                        s = p.scenes[i]
+                        s.source = "video"
+                    image_clip(p.file(s.image), length, p.aspect, clip_path, motion=i)
             else:
                 if not (s.image and p.file(s.image).exists()):
                     if s.source == "photo":

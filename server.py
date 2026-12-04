@@ -25,7 +25,7 @@ from videogen.project import Project
 WEB_DIR = Path(__file__).resolve().parent / "web"
 # Must match APP_VERSION in web/index.html. The page is read from disk on every visit but the
 # server code only on start, so after unzipping an update the server must be restarted.
-APP_VERSION = "8"
+APP_VERSION = "9"
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 app = FastAPI(title="UltraVideo", docs_url=None, redoc_url=None)
@@ -125,7 +125,7 @@ class NewProject(BaseModel):
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     seconds: int = Field(default=10, ge=1, le=20)
     subtitles: bool = True
-    source: Literal["stock", "image"] = "stock"
+    source: Literal["stock", "image", "video"] = "stock"
     style: str = Field(default="", max_length=300)
     reference_id: str = Field(default="", max_length=32)
     reference_desc: str = Field(default="", max_length=600)
@@ -140,7 +140,7 @@ class SceneUpdate(BaseModel):
     narration: str | None = Field(default=None, max_length=1000)
     visual_prompt: str | None = Field(default=None, max_length=1500)
     search_terms: str | None = Field(default=None, max_length=100)
-    source: Literal["stock", "image", "photo"] | None = None
+    source: Literal["stock", "image", "photo", "video"] | None = None
 
 
 class EditRequest(BaseModel):

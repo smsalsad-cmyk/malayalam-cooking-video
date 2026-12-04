@@ -99,3 +99,16 @@ def test_reference_description_goes_into_every_ai_picture(monkeypatch):
     assert p.reference and (p.dir / p.reference).exists()
     project.make_image(p, 0)
     assert "cartoon" in seen[0] and ref["description"] in seen[0]
+
+
+def test_ai_video_scenes_and_fallback_to_moving_picture(monkeypatch):
+    p = project.render_all(project.create("x", "en", "9:16", 12, True, "video"))
+    assert p.final and all(s.source == "video" and not s.note for s in p.scenes)
+
+    def no_video(*a, **k):
+        raise RuntimeError("AI video was not available (grok-video: HTTP 402 (no free credit left))")
+    monkeypatch.setattr(project, "generate_video", no_video)
+    p = project.update_scene(p, 0, visual_prompt="a new scene")
+    p = project.render_one(p, 0)
+    s = p.scenes[0]
+    assert s.part and s.source == "video" and s.image and "moving AI picture" in s.note

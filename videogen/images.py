@@ -64,6 +64,41 @@ def generate_image(prompt: str, aspect_ratio: str, out_path: Path, seed: int = 4
                        f"Pollinations may be busy: try again in a minute, or use a stock video or your photo.{hint}")
 
 
+def generate_video(prompt: str, aspect_ratio: str, seconds: float, out_path: Path, style: str = "",
+                   seed: int = 42) -> Path:
+    """Real AI video for one scene from Pollinations (needs the free POLLINATIONS_KEY).
+
+    Tries the video models in POLLINATIONS_VIDEO_MODELS one after another. Raises an error when
+    none works, so the caller can use a moving picture instead."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    full_prompt = prompt.strip() + (f", {style.strip()}" if style.strip() else "") + ", cinematic, smooth motion"
+    if config.mock_mode():
+        w, h = ASPECT_SIZES[aspect_ratio]
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"testsrc2=size={w // 2}x{h // 2}:rate=24:duration={max(1, min(10, round(seconds)))}",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out_path)], check=True)
+        return out_path
+    key = os.getenv("POLLINATIONS_KEY", "")
+    if not key:
+        raise RuntimeError("AI video needs a free POLLINATIONS_KEY in .env (from enter.pollinations.ai)")
+    q = urllib.parse.quote(full_prompt[:900], safe="")
+    params = {"duration": max(2, min(10, round(seconds))), "seed": seed,
+              "aspectRatio": "9:16" if aspect_ratio == "9:16" else "16:9"}   # 1:1 is cut from 16:9
+    errors = []
+    for model in [m.strip() for m in os.getenv("POLLINATIONS_VIDEO_MODELS", "grok-video").split(",") if m.strip()]:
+        try:
+            r = requests.get(f"https://gen.pollinations.ai/image/{q}", params={**params, "model": model},
+                             headers={"Authorization": f"Bearer {key}"}, timeout=600)
+        except requests.RequestException as e:
+            errors.append(f"{model}: {e.__class__.__name__}")
+            continue
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("video/") and r.content:
+            out_path.write_bytes(r.content)
+            return out_path
+        errors.append(f"{model}: HTTP {r.status_code}" + (" (no free credit left)" if r.status_code == 402 else ""))
+    raise RuntimeError("AI video was not available (" + ", ".join(errors) + ")")
+
+
 def image_clip(image: Path, seconds: float, aspect_ratio: str, out_path: Path, motion: int = 0) -> Path:
     """Turn a still picture into a clip with a slow zoom and pan ("Ken Burns" motion)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)

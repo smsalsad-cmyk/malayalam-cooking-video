@@ -17,6 +17,7 @@ them into the final video: a Malayalam or English voiceover, pictures or video c
 | 5. Final video | Joins the finished scenes, with subtitles (Noto Sans Malayalam), saves MP4 and `.srt`. | ffmpeg |
 | 6. Change it | After the video is made, type a new prompt ("make scene 2 shorter", "add a tip at the end"). Only the scenes that change are made again. | Gemini |
 | Reference picture | Add a picture of a person, product or place. Gemini describes it, and every AI picture follows that description (it is not an exact copy). | Gemini |
+| AI video (beta) | A scene can be real AI video from Pollinations (needs the free `POLLINATIONS_KEY`; free credit is limited and may run out). If it fails, a moving AI picture is used and the scene says why. | Pollinations |
 | Pictures tab | Make AI pictures on their own (Malayalam or English idea, aspect ratio, style, reference), change them with a prompt, download them, or use one in a new video. | Gemini, Pollinations |
 
 Aspect ratios: **9:16**, **16:9**, **1:1**. Video length: 1 to 20 seconds.
