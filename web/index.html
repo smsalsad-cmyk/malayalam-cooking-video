@@ -182,7 +182,7 @@
       <button class="btn secondary" id="editBtn">Apply change</button>
       <p class="muted" style="margin:6px 0 0">Only the scenes that change are made again.</p>
     </div>
-    <p class="muted" id="credit" style="text-align:center">Stock videos provided by <a href="https://www.pexels.com" style="color:var(--muted)">Pexels</a></p>
+    <p class="muted" id="credit" style="text-align:center">Stock videos provided by <a href="https://pixabay.com" style="color:var(--muted)">Pixabay</a> and <a href="https://www.pexels.com" style="color:var(--muted)">Pexels</a></p>
   </div>
 </section>
 
@@ -219,6 +219,7 @@ function show(id) {
   for (const s of ["login", "home", "proj"]) $(s).classList.toggle("hidden", s !== id);
   $("homeBtn").classList.toggle("hidden", id !== "proj");
 }
+let stockReady = true;
 function segValue(name) { return document.querySelector(`.seg[data-name="${name}"] [aria-pressed="true"]`).dataset.v; }
 function bindSeg(seg, onChange) {
   seg.addEventListener("click", (e) => {
@@ -321,7 +322,7 @@ function sceneCard(s, i) {
     <textarea class="narr" aria-label="What the voice says"></textarea>
     <div class="row" style="margin-top:10px">
       <div class="seg src">
-        <button data-v="stock" aria-pressed="${s.source === "stock"}">Stock video</button>
+        <button data-v="stock" aria-pressed="${s.source === "stock"}" ${stockReady ? "" : "disabled"}>Stock video</button>
         <button data-v="image" aria-pressed="${s.source === "image"}">AI picture</button>
         <button data-v="photo" aria-pressed="${s.source === "photo"}">My photo</button>
       </div>
@@ -419,7 +420,18 @@ async function watchJob(id, title) {
 }
 
 async function start() {
-  try { const info = await (await fetch("api/info")).json(); $("mockNote").classList.toggle("hidden", !info.mock); } catch {}
+  try {
+    const info = await (await fetch("api/info")).json();
+    $("mockNote").classList.toggle("hidden", !info.mock);
+    stockReady = !!(info.stock_sources && info.stock_sources.length);
+    if (!stockReady) {   // no stock video key on the server: AI pictures only
+      const seg = document.querySelector('#home .seg[data-name="source"]');
+      const sb = seg.querySelector('[data-v="stock"]');
+      sb.disabled = true; sb.querySelector("small").textContent = "needs PIXABAY_API_KEY";
+      seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === "image"));
+      $("styleRow").style.display = "";
+    }
+  } catch {}
   const pid = store.get("project");
   if (pid) await openProject(pid); else await goHome();
   const saved = store.get("job");

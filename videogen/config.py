@@ -24,7 +24,10 @@ EDGE_VOICES = {
     "ml": os.getenv("EDGE_VOICE_ML", "ml-IN-SobhanaNeural"),  # or ml-IN-MidhunNeural (male)
     "en": os.getenv("EDGE_VOICE_EN", "en-IN-NeerjaNeural"),   # or en-IN-PrabhatNeural (male)
 }
-# Clips: real stock videos from Pexels (free key from https://www.pexels.com/api)
+# Clips: real stock videos. Either free key works; with both, Pixabay is tried first.
+#   Pixabay: free key from https://pixabay.com/api/docs/ (log in, the key is shown there)
+#   Pexels:  free key from https://www.pexels.com/api (new keys may be paused)
+PIXABAY_VIDEOS_URL = "https://pixabay.com/api/videos/"
 PEXELS_SEARCH_URL = "https://api.pexels.com/v1/videos/search"
 
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(ROOT / "output")))
@@ -35,11 +38,20 @@ def mock_mode() -> bool:
     return os.getenv("MOCK_MODE", "0") == "1"
 
 
-REQUIRED_KEYS = ["GEMINI_API_KEY", "PEXELS_API_KEY"]
+REQUIRED_KEYS = ["GEMINI_API_KEY"]
+STOCK_KEYS = ["PIXABAY_API_KEY", "PEXELS_API_KEY"]
 
 
 def missing_keys() -> list[str]:
-    """Free API keys still needed for a real run."""
+    """Free API keys still needed for a real run (stock video keys are optional)."""
     if mock_mode():
         return []
     return [k for k in REQUIRED_KEYS if not os.getenv(k)]
+
+
+def stock_sources() -> list[str]:
+    """Stock video sites that can be used: 'pixabay' and/or 'pexels' (needs their free key)."""
+    if mock_mode():
+        return ["pixabay"]
+    return [name for name, key in (("pixabay", "PIXABAY_API_KEY"), ("pexels", "PEXELS_API_KEY"))
+            if os.getenv(key)]

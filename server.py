@@ -129,6 +129,7 @@ def info() -> dict:
         "mock": config.mock_mode(),
         "password_set": bool(os.getenv("APP_PASSWORD")),
         "missing_keys": config.missing_keys(),
+        "stock_sources": config.stock_sources(),
     }
 
 

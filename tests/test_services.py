@@ -1,4 +1,4 @@
-"""Tests for Gemini script, Pexels clip choice and a full offline run."""
+"""Tests for Gemini script, Pixabay/Pexels clip choice and a full offline run."""
 
 import os
 
@@ -36,12 +36,55 @@ def test_pexels_pick_prefers_long_unused_hd(monkeypatch):
 
     monkeypatch.setenv("PEXELS_API_KEY", "k")
     monkeypatch.setattr(video_clips.requests, "get", fake_get)
+    video_clips._CACHE.clear()
     used = {2}
     pick = video_clips._pexels_pick("frying onions", 8, "9:16", used)
     assert seen["orientation"] == "portrait"
-    assert pick["id"] == 3                      # 2 is used, 1 is too short
+    assert pick["id"] == "pexels:3"             # 2 is used, 1 is too short
     assert pick["link"].endswith("3-hd.mp4")    # not the 4K file, not the small one
-    assert 3 in used
+    assert "pexels:3" in used
+
+
+def _hit(vid, duration, w, h):
+    return {"id": vid, "duration": duration, "pageURL": f"https://pixabay.com/v/{vid}", "user": "B",
+            "videos": {
+                "large": {"url": "", "width": 0, "height": 0, "size": 0},
+                "medium": {"url": f"https://p/{vid}-m.mp4", "width": w * 2, "height": h * 2},
+                "small": {"url": f"https://p/{vid}-s.mp4", "width": w, "height": h},
+                "tiny": {"url": f"https://p/{vid}-t.mp4", "width": w // 2, "height": h // 2},
+            }}
+
+
+def test_pixabay_pick_prefers_same_shape_and_caches(monkeypatch):
+    calls = []
+
+    def fake_get(url, params, timeout):
+        calls.append(params)
+        assert url == config.PIXABAY_VIDEOS_URL
+        return _Resp({"hits": [_hit(1, 20, 1280, 720), _hit(2, 3, 720, 1280), _hit(3, 15, 720, 1280)]})
+
+    monkeypatch.setenv("PIXABAY_API_KEY", "k")
+    monkeypatch.setattr(video_clips.requests, "get", fake_get)
+    video_clips._CACHE.clear()
+    used = set()
+    pick = video_clips._pixabay_pick("tea " * 40, 8, "9:16", used)
+    assert len(calls[0]["q"]) <= 100 and calls[0]["key"] == "k"
+    assert pick["id"] == "pixabay:3"            # portrait and long enough
+    assert pick["link"].endswith("3-m.mp4")     # 720 is too small for 1080 wide; smallest big-enough file
+    again = video_clips._pixabay_pick("tea " * 40, 8, "9:16", used)
+    assert again["id"] == "pixabay:2"           # 3 is used now; still portrait
+    assert len(calls) == 1                      # second search came from the 24 h cache
+
+
+def test_stock_without_key_says_what_to_do(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOCK_MODE", "0")
+    monkeypatch.delenv("PIXABAY_API_KEY", raising=False)
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    assert config.stock_sources() == []
+    assert "PEXELS_API_KEY" not in config.missing_keys()
+    import pytest
+    with pytest.raises(RuntimeError, match="PIXABAY_API_KEY"):
+        video_clips.stock_clip("tea", 5, "9:16", tmp_path / "c.mp4", set())
 
 
 def test_gemini_script_is_parsed(monkeypatch):

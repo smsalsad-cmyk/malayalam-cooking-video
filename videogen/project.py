@@ -236,7 +236,7 @@ def apply_edit(p: Project, instruction: str) -> Project:
 
 # ---- making scenes and the full video --------------------------------------------
 
-def render_one(p: Project, i: int, used_stock: set[int] | None = None) -> Project:
+def render_one(p: Project, i: int, used_stock: set | None = None) -> Project:
     """Make one scene: voice, picture or stock clip, then the finished scene with subtitles."""
     s = p.scenes[i]
     try:
@@ -282,7 +282,7 @@ def render_all(p: Project, progress: Progress | None = None) -> Project:
     """Make every scene that is not finished yet, then join them into the full video."""
     progress = progress or (lambda msg, frac: None)
     todo = [i for i, s in enumerate(p.scenes) if not (s.part and p.file(s.part).exists())]
-    used_stock: set[int] = set()
+    used_stock: set = set()
     for n, i in enumerate(todo):
         progress(f"Making scene {i + 1} of {len(p.scenes)}", 0.05 + 0.85 * n / max(1, len(todo)))
         render_one(p, i, used_stock)

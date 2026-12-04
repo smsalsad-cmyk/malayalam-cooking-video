@@ -12,21 +12,22 @@ them into the final video: a Malayalam or English voiceover, pictures or video c
 |---|---|---|
 | 1. Script | Reads your idea and writes the video as scenes. | Google Gemini free tier |
 | 2. Scenes | Each scene has its own card. Edit the words, choose the picture source, make or remake only that scene. | — |
-| 3. Pictures | Per scene: a **stock video**, an **AI picture** (made in the app), or **your own photo**. Pictures get a slow zoom or pan. | Pexels, Pollinations (Flux) |
+| 3. Pictures | Per scene: a **stock video**, an **AI picture** (made in the app), or **your own photo**. Pictures get a slow zoom or pan. | Pixabay or Pexels, Pollinations (Flux) |
 | 4. Voice | Speaks each scene in Malayalam (Sobhana / Midhun) or English. | Microsoft Edge voices, no key |
 | 5. Final video | Joins the finished scenes, with subtitles (Noto Sans Malayalam), saves MP4 and `.srt`. | ffmpeg |
 | 6. Change it | After the video is made, type a new prompt ("make scene 2 shorter", "add a tip at the end"). Only the scenes that change are made again. | Gemini |
 
 Aspect ratios: **9:16**, **16:9**, **1:1**.
 
-Keys needed: `GEMINI_API_KEY` and `PEXELS_API_KEY`. Both are free and need no credit card.
+Key needed: `GEMINI_API_KEY` (free, no credit card).
+For stock videos (optional): a free `PIXABAY_API_KEY` (log in at https://pixabay.com/api/docs/, the key is shown there). A `PEXELS_API_KEY` also works if you already have one; Pexels has paused new keys. Without a stock key, use **AI pictures**.
 Recommended: a free `POLLINATIONS_KEY` from https://enter.pollinations.ai for reliable AI pictures.
 
 Honest limits:
 - There is no free AI **video** model. AI pictures are still images with a slow camera move, not real motion.
 - Stock videos are real footage, but **not always your exact subject**. Change the search words, or use an AI picture or your own photo for that scene.
 - Gemini free tier has daily limits (Google decides them) and Google may use free-tier prompts to improve its products.
-- Pexels: 200 searches per hour. The app shows "Stock videos provided by Pexels".
+- Pixabay: 100 searches per minute; Pexels: 200 per hour. Searches are kept for 24 hours. The app shows where stock videos come from.
 - Pollinations without a key may be slow or stop working. The voice uses Microsoft Edge's online voice service, which has no official guarantee.
 
 ## The parts
@@ -44,7 +45,7 @@ Honest limits:
    - If **Python** is missing, it tells you to run `winget install Python.Python.3.12` in PowerShell.
    - If **ffmpeg** is missing, it tells you to run `winget install Gyan.FFmpeg`.
    - The first time, it installs the packages and opens the `.env` settings file in Notepad.
-     Paste your free `GEMINI_API_KEY` and `PEXELS_API_KEY` (links are in the file), choose an `APP_PASSWORD`, save and close.
+     Paste your free `GEMINI_API_KEY` and, for stock videos, `PIXABAY_API_KEY` (links are in the file), choose an `APP_PASSWORD`, save and close.
 3. It then shows the address to type in the phone app, for example `http://192.168.1.20:8000`.
    On the PC itself, open `http://localhost:8000`. Keep the window open while you use the app.
    If Windows asks about the firewall, allow **Private networks**.
