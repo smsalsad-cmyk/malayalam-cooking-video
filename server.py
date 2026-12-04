@@ -265,4 +265,13 @@ def project_file(pid: str, name: str, key: str = Query(...), download: bool = Fa
 
 # ---- the phone app itself ---------------------------------------------------
 
+@app.middleware("http")
+async def no_stale_app(request, call_next):
+    """Phones must always get the newest app page after a server update."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

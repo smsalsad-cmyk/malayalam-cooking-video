@@ -36,7 +36,9 @@ def test_wrong_password_is_refused():
 
 
 def test_app_page_and_manifest_are_served():
-    assert "UltraVideo" in client.get("/").text
+    page = client.get("/")
+    assert "UltraVideo" in page.text
+    assert page.headers["cache-control"] == "no-cache"
     assert client.get("/manifest.json").json()["short_name"] == "UltraVideo"
 
 
