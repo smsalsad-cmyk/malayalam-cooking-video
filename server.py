@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from videogen import config, project
+from videogen import config, pictures, project
 from videogen.project import Project
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -53,13 +53,14 @@ class Job(BaseModel):
     status: Literal["running", "done", "failed"] = "running"
     progress: float = 0.0
     message: str = "Starting"
+    result: str = ""              # e.g. the id of a new picture
 
 
 JOBS: dict[str, Job] = {}
 JOB_LOCK = threading.Lock()
 
 
-def _start_job(project_id: str, kind: str, work: Callable[[Callable[[str, float], None]], None]) -> Job:
+def _start_job(project_id: str, kind: str, work: Callable[[Callable[[str, float], None]], object]) -> Job:
     with JOB_LOCK:
         if any(j.status == "running" for j in JOBS.values()):
             raise HTTPException(409, "Something is already being made. Please wait for it to finish.")
@@ -72,7 +73,8 @@ def _start_job(project_id: str, kind: str, work: Callable[[Callable[[str, float]
     def run() -> None:
         try:
             with project.lock():
-                work(progress)
+                result = work(progress)
+            job.result = result if isinstance(result, str) else ""
             job.status, job.message, job.progress = "done", "Done", 1.0
         except Exception as e:  # report any API or ffmpeg error to the phone
             job.status, job.message = "failed", str(e)[:500]
@@ -105,10 +107,12 @@ class NewProject(BaseModel):
     prompt: str = Field(min_length=2, max_length=2000)
     lang: Literal["ml", "en"] = "ml"
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
-    seconds: int = Field(default=60, ge=15, le=180)
+    seconds: int = Field(default=10, ge=1, le=20)
     subtitles: bool = True
     source: Literal["stock", "image"] = "stock"
     style: str = Field(default="", max_length=300)
+    reference_id: str = Field(default="", max_length=32)
+    reference_desc: str = Field(default="", max_length=600)
 
 
 class SceneUpdate(BaseModel):
@@ -149,9 +153,49 @@ def new_project(req: NewProject) -> Project:
     _check_keys()
     try:
         return project.create(req.prompt, req.lang, req.aspect, req.seconds, req.subtitles,
-                              req.source, req.style)
+                              req.source, req.style, req.reference_id, req.reference_desc)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
     except Exception as e:
         raise HTTPException(502, str(e)[:500]) from e
+
+
+async def _read_photo(file: UploadFile) -> bytes:
+    data = await file.read()
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "Photo is too big (max 12 MB).")
+    if not (file.content_type or "").startswith("image/"):
+        raise HTTPException(400, "Please choose a photo.")
+    return data
+
+
+@app.post("/api/references", dependencies=Auth)
+async def new_reference(file: UploadFile = File(...)) -> dict:
+    """A reference picture for a new video: kept on the server and described once by Gemini."""
+    _check_keys()
+    data = await _read_photo(file)
+    try:
+        return project.save_reference(data, file.filename or "reference.jpg")
+    except Exception as e:
+        raise HTTPException(502, str(e)[:500]) from e
+
+
+@app.post("/api/projects/{pid}/reference", dependencies=Auth)
+async def change_reference(pid: str, file: UploadFile = File(...)) -> Project:
+    _check_keys()
+    data = await _read_photo(file)
+    with project.lock():
+        p = _project(pid)
+        try:
+            return project.set_reference(p, data, file.filename or "reference.jpg")
+        except Exception as e:
+            raise HTTPException(502, str(e)[:500]) from e
+
+
+@app.delete("/api/projects/{pid}/reference", dependencies=Auth)
+def remove_reference(pid: str) -> Project:
+    with project.lock():
+        return project.set_reference(_project(pid), None)
 
 
 @app.get("/api/projects/{pid}", dependencies=Auth)
@@ -181,11 +225,7 @@ def remove_scene(pid: str, i: int) -> Project:
 
 @app.post("/api/projects/{pid}/scenes/{i}/photo", dependencies=Auth)
 async def upload_photo(pid: str, i: int, file: UploadFile = File(...)) -> Project:
-    data = await file.read()
-    if len(data) > MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Photo is too big (max 12 MB).")
-    if not (file.content_type or "").startswith("image/"):
-        raise HTTPException(400, "Please choose a photo.")
+    data = await _read_photo(file)
     with project.lock():
         p = _project(pid)
         return project.set_photo(p, _scene_index(p, i), data, file.filename or "photo.jpg")
@@ -260,6 +300,77 @@ def project_file(pid: str, name: str, key: str = Query(...), download: bool = Fa
              ".mp3": "audio/mpeg"}.get(path.suffix.lower(), "application/octet-stream")
     filename = f"ultravideo-{p.id[:6]}{path.suffix}" if download else None
     return FileResponse(path, media_type=media, filename=filename,
+                        content_disposition_type="attachment" if download else "inline")
+
+
+# ---- picture maker (on its own, not part of a video) ------------------------------
+
+class PictureRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=1500)
+    aspect: Literal["9:16", "16:9", "1:1"] = "1:1"
+    style: str = Field(default="", max_length=300)
+    reference_desc: str = Field(default="", max_length=600)
+
+
+@app.get("/api/pictures", dependencies=Auth)
+def picture_list() -> list[dict]:
+    return pictures.list_pictures()
+
+
+@app.post("/api/pictures", dependencies=Auth)
+def new_picture(req: PictureRequest) -> Job:
+    _check_keys()
+
+    def work(progress):
+        progress("Making the picture", 0.3)
+        return pictures.make_picture(req.prompt, req.aspect, req.style, req.reference_desc)["id"]
+
+    return _start_job("pictures", "picture", work)
+
+
+@app.post("/api/pictures/{pic_id}/edit", dependencies=Auth)
+def edit_picture(pic_id: str, req: EditRequest) -> Job:
+    _check_keys()
+    if not any(x["id"] == pic_id for x in pictures.list_pictures()):
+        raise HTTPException(404, "Picture not found.")
+
+    def work(progress):
+        progress("Changing the picture", 0.3)
+        return pictures.edit_picture(pic_id, req.instruction)["id"]
+
+    return _start_job("pictures", "picture", work)
+
+
+@app.delete("/api/pictures/{pic_id}", dependencies=Auth)
+def picture_delete(pic_id: str) -> dict:
+    if not pic_id.isalnum():
+        raise HTTPException(400, "Bad picture")
+    pictures.delete_picture(pic_id)
+    return {"ok": True}
+
+
+@app.post("/api/pictures/{pic_id}/reference", dependencies=Auth)
+def picture_as_reference(pic_id: str) -> dict:
+    """Use a made picture as the reference picture for a new video."""
+    _check_keys()
+    item = next((x for x in pictures.list_pictures() if x["id"] == pic_id), None)
+    if not item:
+        raise HTTPException(404, "Picture not found.")
+    try:
+        return project.save_reference((pictures.pictures_dir() / item["file"]).read_bytes(), item["file"])
+    except Exception as e:
+        raise HTTPException(502, str(e)[:500]) from e
+
+
+@app.get("/api/pictures/files/{name}")
+def picture_file(name: str, key: str = Query(...), download: bool = False):
+    if not _password_ok(key):
+        raise HTTPException(401, "Wrong password")
+    path = pictures.picture_file(name)
+    if not path:
+        raise HTTPException(404, "File not found")
+    media = {".png": "image/png", ".jpg": "image/jpeg"}.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(path, media_type=media, filename=f"ultravideo-picture{path.suffix}" if download else None,
                         content_disposition_type="attachment" if download else "inline")
 
 

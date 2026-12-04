@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UltraVideo</title>
-<meta name="theme-color" content="#b4432b">
+<meta name="theme-color" content="#0d1022">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,19 +14,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+  /* Always dark, in the colours of the app icon. */
   :root {
-    --bg: #fbf7f2; --card: #ffffff; --text: #2a211c; --muted: #7a6c62; --line: #eadfd4;
-    --brand: #b4432b; --brand-text: #ffffff; --soft: #f5e7dc; --ok: #2f7d4f; --err: #b3261e;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #17120f; --card: #221b17; --text: #f3ebe4; --muted: #b3a397; --line: #3a2f28;
-      --brand: #e0734f; --brand-text: #1a0f0a; --soft: #33251d; --ok: #6cc28d; --err: #ff8a80;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #17120f; --card: #221b17; --text: #f3ebe4; --muted: #b3a397; --line: #3a2f28;
-    --brand: #e0734f; --brand-text: #1a0f0a; --soft: #33251d; --ok: #6cc28d; --err: #ff8a80;
+    color-scheme: dark;
+    --bg: #0d1022; --card: #161a33; --text: #eef0fb; --muted: #9ba2c4; --line: #2a3054;
+    --brand: #8b5cf6; --brand2: #22c3d6; --brand-text: #ffffff; --soft: #212646; --ok: #5fd39a; --err: #ff8a80;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -56,7 +48,7 @@
   .row { margin-top: 14px; }
   input[type=range] { width: 100%; accent-color: var(--brand); }
   .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font: inherit; font-weight: 700;
-    background: var(--brand); color: var(--brand-text); cursor: pointer; margin-top: 14px; text-align: center; text-decoration: none; }
+    background: linear-gradient(135deg, var(--brand2), var(--brand)); color: var(--brand-text); cursor: pointer; margin-top: 14px; text-align: center; text-decoration: none; }
   .btn.secondary { background: var(--soft); color: var(--text); }
   .btn.small { padding: 10px; font-size: 14px; margin-top: 8px; border-radius: 11px; }
   .btn:disabled { opacity: .5; }
@@ -77,7 +69,7 @@
   details summary { color: var(--muted); cursor: pointer; }
   details textarea, details input { margin-top: 6px; font-size: 14px; }
   .bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; margin: 10px 0 6px; }
-  .bar > div { height: 100%; width: 0; background: var(--brand); transition: width .5s; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand2), var(--brand)); transition: width .5s; }
   video.final { width: 100%; border-radius: 12px; background: #000; max-height: 70vh; }
   .hidden { display: none !important; }
   .check { display: flex; gap: 8px; align-items: center; }
@@ -86,9 +78,17 @@
   .list-item { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
   .list-item:first-child { border-top: 0; }
   #jobBox { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
-    background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+    background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.4); }
   #jobBox > div { max-width: 528px; margin: 0 auto; }
   .sticky { position: sticky; bottom: 8px; }
+  .ref { display: flex; gap: 12px; align-items: center; }
+  .ref img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--soft); flex: none; }
+  .ref .muted { font-size: 13px; margin: 0; }
+  #tabs { margin: 4px 0 0; }
+  .pic-big { width: 100%; border-radius: 12px; display: block; background: var(--soft); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; cursor: pointer; background: var(--soft); }
+  .grid img.sel { outline: 3px solid var(--brand); }
 </style>
 </head>
 <body>
@@ -97,6 +97,11 @@
   <h1>UltraVideo<small>One idea. Unlimited creative possibilities.</small></h1>
   <button id="homeBtn" class="hidden">My videos</button>
 </header>
+
+<div class="seg hidden" id="tabs">
+  <button data-v="videos" aria-pressed="true">Videos</button>
+  <button data-v="pictures" aria-pressed="false">Pictures</button>
+</div>
 
 <div id="mockNote" class="tip hidden">Test mode: test pictures and tones, no keys needed.</div>
 
@@ -140,8 +145,21 @@
       </div>
     </div>
     <div class="row">
-      <label class="title" for="secs">Length: <span id="secsVal">60</span> seconds</label>
-      <input id="secs" type="range" min="15" max="180" step="15" value="60">
+      <label class="title">Reference picture (optional)</label>
+      <div class="ref">
+        <img id="homeRefImg" class="hidden" alt="">
+        <div style="flex:1">
+          <p class="muted" id="homeRefText">A person, product or place to show in the video. AI pictures will follow it.</p>
+          <div class="btns">
+            <button class="btn small secondary" id="homeRefBtn" type="button">Choose picture</button>
+            <button class="btn small secondary hidden" id="homeRefDel" type="button">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="title" for="secs">Length: <span id="secsVal">10</span> seconds</label>
+      <input id="secs" type="range" min="1" max="20" step="1" value="10">
     </div>
     <div class="row check">
       <input id="subs" type="checkbox" checked><label for="subs">Add subtitles</label>
@@ -156,12 +174,82 @@
   </div>
 </section>
 
+<!-- Pictures: make AI pictures on their own -->
+<section id="pics" class="hidden">
+  <div class="card">
+    <label class="title" for="picPrompt">What should the picture show?</label>
+    <textarea id="picPrompt" placeholder="ഉദാ: മഴയത്ത് ഒരു കേരള വീട്&#10;e.g. a cup of chai on a rainy window, cozy light"></textarea>
+    <div class="row">
+      <label class="title">Aspect ratio</label>
+      <div class="seg" data-name="picAspect">
+        <button data-v="9:16" aria-pressed="false">9:16</button>
+        <button data-v="16:9" aria-pressed="false">16:9</button>
+        <button data-v="1:1" aria-pressed="true">1:1</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="title" for="picStyle">Picture style (optional)</label>
+      <input id="picStyle" type="text" placeholder="e.g. realistic photo, cartoon, watercolor, 3D">
+    </div>
+    <div class="row">
+      <label class="title">Reference picture (optional)</label>
+      <div class="ref">
+        <img id="picRefImg" class="hidden" alt="">
+        <div style="flex:1">
+          <p class="muted" id="picRefText">A person, product or place to show. The picture will follow it.</p>
+          <div class="btns">
+            <button class="btn small secondary" id="picRefBtn" type="button">Choose picture</button>
+            <button class="btn small secondary hidden" id="picRefDel" type="button">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="muted">Cost: free</p>
+    <button class="btn" id="picBtn">Make picture</button>
+    <div id="picErr" class="err"></div>
+  </div>
+
+  <div class="card hidden" id="picCard">
+    <img id="picBig" class="pic-big" alt="">
+    <p class="muted" id="picInfo" style="margin:8px 0 0"></p>
+    <div class="btns">
+      <a class="btn small" id="picDl" download>Download</a>
+      <button class="btn small secondary" id="picAgain" type="button">Make another</button>
+      <button class="btn small secondary" id="picToVideo" type="button">Use in a new video</button>
+      <button class="btn small secondary" id="picDel" type="button">Delete</button>
+    </div>
+    <div class="row">
+      <label class="title" for="picEdit">Change this picture with a prompt</label>
+      <textarea id="picEdit" style="min-height:70px" placeholder="e.g. make it night time, add a cat on the table"></textarea>
+      <button class="btn small" id="picEditBtn" type="button">Apply change</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title">My pictures</label>
+    <div id="picList" class="grid"><p class="muted">No pictures yet.</p></div>
+  </div>
+</section>
+
 <!-- Project: scene by scene -->
 <section id="proj" class="hidden">
   <div class="card">
     <h2 id="pTitle" style="margin:0 0 4px;font-size:20px"></h2>
     <p class="muted" style="margin:0">Make each scene, check it, and change it if needed. Then join them into one video.</p>
     <p class="muted" id="pStatus" style="margin:6px 0 0"></p>
+  </div>
+  <div class="card">
+    <label class="title">Reference picture</label>
+    <div class="ref">
+      <img id="pRefImg" class="hidden" alt="">
+      <div style="flex:1">
+        <p class="muted" id="pRefText"></p>
+        <div class="btns">
+          <button class="btn small secondary" id="pRefBtn" type="button">Add picture</button>
+          <button class="btn small secondary hidden" id="pRefDel" type="button">Remove</button>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="scenes"></div>
 
@@ -191,6 +279,7 @@
 </p>
 
 <input type="file" id="photoInput" accept="image/*" class="hidden">
+<input type="file" id="refInput" accept="image/*" class="hidden">
 
 <div id="jobBox" class="hidden"><div>
   <b id="jobTitle">Working…</b>
@@ -200,10 +289,12 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+// In the Android app, values are kept by the app itself (they survive a new server address).
+const appStore = window.VideoStudioApp && window.VideoStudioApp.getValue ? window.VideoStudioApp : null;
 const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} },
+  get(k) { try { return appStore ? appStore.getValue(k) : localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { appStore ? appStore.setValue(k, String(v)) : localStorage.setItem(k, v); } catch {} },
+  del(k) { try { appStore ? appStore.setValue(k, null) : localStorage.removeItem(k); } catch {} },
 };
 let password = store.get("pw") || "";
 let P = null;          // the open project
@@ -216,8 +307,11 @@ if (inApp) {
 }
 
 function show(id) {
-  for (const s of ["login", "home", "proj"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["login", "home", "proj", "pics"]) $(s).classList.toggle("hidden", s !== id);
   $("homeBtn").classList.toggle("hidden", id !== "proj");
+  $("tabs").classList.toggle("hidden", id === "login");
+  $("tabs").querySelectorAll("button").forEach((b) =>
+    b.setAttribute("aria-pressed", (b.dataset.v === "pictures") === (id === "pics")));
 }
 let stockReady = true;
 function segValue(name) { return document.querySelector(`.seg[data-name="${name}"] [aria-pressed="true"]`).dataset.v; }
@@ -228,6 +322,12 @@ function bindSeg(seg, onChange) {
     onChange && onChange(b.dataset.v);
   });
 }
+document.querySelectorAll('#pics .seg').forEach((s) => bindSeg(s));
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.v === "pictures") openPictures();
+  else if (P && store.get("project")) { show("proj"); } else goHome();
+});
 document.querySelectorAll("#home .seg").forEach((s) => bindSeg(s, () => {
   $("styleRow").style.display = segValue("source") === "image" ? "" : "none";
 }));
@@ -270,8 +370,9 @@ $("scriptBtn").onclick = async () => {
   try {
     P = await api("api/projects", { method: "POST", body: JSON.stringify({
       prompt, lang: segValue("lang"), aspect: segValue("aspect"), seconds: +$("secs").value,
-      subtitles: $("subs").checked, source: segValue("source"), style: $("style").value.trim() }) });
-    store.set("project", P.id); $("prompt").value = ""; renderProject(); show("proj"); window.scrollTo(0, 0);
+      subtitles: $("subs").checked, source: segValue("source"), style: $("style").value.trim(),
+      reference_id: homeRef ? homeRef.id : "", reference_desc: homeRef ? homeRef.description : "" }) });
+    store.set("project", P.id); $("prompt").value = ""; setHomeRef(null); renderProject(); show("proj"); window.scrollTo(0, 0);
   } catch (e) { $("homeErr").textContent = e.message; }
   btn.disabled = false; btn.textContent = "Write script";
 };
@@ -286,6 +387,7 @@ const ratioClass = () => ({ "9:16": "r916", "16:9": "r169", "1:1": "r11" }[P.asp
 
 function renderProject() {
   $("pTitle").textContent = P.title;
+  renderRef();
   const done = P.scenes.filter((s) => s.part).length;
   $("pStatus").textContent = `${P.aspect} · ${done} of ${P.scenes.length} scenes made`;
   const box = $("scenes"); box.innerHTML = "";
@@ -371,6 +473,129 @@ $("photoInput").onchange = async () => {
   catch (e) { alertBox(e.message); }
 };
 
+// ---- reference picture ----
+let homeRef = null, refTarget = "home";
+function setHomeRef(r, previewUrl) {
+  homeRef = r;
+  $("homeRefImg").classList.toggle("hidden", !r);
+  if (r && previewUrl) $("homeRefImg").src = previewUrl;
+  $("homeRefText").textContent = r ? "Seen as: " + r.description
+    : "A person, product or place to show in the video. AI pictures will follow it.";
+  $("homeRefBtn").textContent = r ? "Change picture" : "Choose picture";
+  $("homeRefDel").classList.toggle("hidden", !r);
+}
+$("homeRefBtn").onclick = () => { refTarget = "home"; $("refInput").value = ""; $("refInput").click(); };
+$("homeRefDel").onclick = () => setHomeRef(null);
+$("pRefBtn").onclick = () => { if (busy) return; refTarget = "project"; $("refInput").value = ""; $("refInput").click(); };
+$("pRefDel").onclick = async () => {
+  if (busy || !confirm("Remove the reference picture? AI pictures will be made again without it.")) return;
+  try { P = await api(`api/projects/${P.id}/reference`, { method: "DELETE" }); renderProject(); } catch (e) { alertBox(e.message); }
+};
+$("refInput").onchange = async () => {
+  const f = $("refInput").files[0]; if (!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  const btn = { home: $("homeRefBtn"), project: $("pRefBtn"), pics: $("picRefBtn") }[refTarget]; const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Looking at the picture…";
+  try {
+    if (refTarget === "home") setHomeRef(await api("api/references", { method: "POST", body: fd }), URL.createObjectURL(f));
+    else if (refTarget === "pics") setPicRef(await api("api/references", { method: "POST", body: fd }), URL.createObjectURL(f));
+    else { P = await api(`api/projects/${P.id}/reference`, { method: "POST", body: fd }); renderProject(); }
+  } catch (e) {
+    if (refTarget === "home") $("homeErr").textContent = e.message;
+    else if (refTarget === "pics") $("picErr").textContent = e.message;
+    else alertBox(e.message);
+    btn.textContent = old;
+  }
+  btn.disabled = false;
+};
+
+// ---- pictures (on their own) ----
+let picRef = null, PICS = [], picSel = null;
+const picUrl = (file, dl) => `api/pictures/files/${encodeURIComponent(file)}?key=${encodeURIComponent(password)}${dl ? "&download=true" : ""}`;
+function setPicRef(r, previewUrl) {
+  picRef = r;
+  $("picRefImg").classList.toggle("hidden", !r);
+  if (r && previewUrl) $("picRefImg").src = previewUrl;
+  $("picRefText").textContent = r ? "Seen as: " + r.description : "A person, product or place to show. The picture will follow it.";
+  $("picRefBtn").textContent = r ? "Change picture" : "Choose picture";
+  $("picRefDel").classList.toggle("hidden", !r);
+}
+$("picRefBtn").onclick = () => { refTarget = "pics"; $("refInput").value = ""; $("refInput").click(); };
+$("picRefDel").onclick = () => setPicRef(null);
+
+async function openPictures(selectId) {
+  show("pics");
+  try { PICS = await api("api/pictures"); } catch (e) { $("picErr").textContent = e.message; }
+  if (selectId) picSel = selectId;
+  if (!PICS.some((x) => x.id === picSel)) picSel = PICS[0] ? PICS[0].id : null;
+  renderPictures();
+}
+function renderPictures() {
+  $("picList").innerHTML = PICS.length ? PICS.map((x) =>
+    `<img src="${picUrl(x.file)}" data-id="${x.id}" class="${x.id === picSel ? "sel" : ""}" alt="${esc(x.prompt)}" loading="lazy">`).join("")
+    : '<p class="muted">No pictures yet.</p>';
+  $("picList").querySelectorAll("img").forEach((im) => im.onclick = () => { picSel = im.dataset.id; renderPictures(); $("picCard").scrollIntoView({ behavior: "smooth" }); });
+  const x = PICS.find((p) => p.id === picSel);
+  $("picCard").classList.toggle("hidden", !x);
+  if (!x) return;
+  $("picBig").src = picUrl(x.file);
+  $("picDl").href = picUrl(x.file, true);
+  $("picInfo").textContent = `${x.aspect} · ${x.edits && x.edits.length ? "Changed: " + x.edits[x.edits.length - 1] : x.prompt}`;
+  for (const id of ["picBtn", "picEditBtn", "picAgain", "picToVideo", "picDel"]) $(id).disabled = busy;
+}
+async function picJob(url, body, title) {
+  if (busy) return;
+  busy = true; renderPictures(); $("picErr").textContent = "";
+  $("jobBox").classList.remove("hidden"); $("jobTitle").textContent = title; $("jobMsg").textContent = "Starting"; $("barFill").style.width = "3%";
+  let ok = false;
+  try {
+    const job = await api(url, { method: "POST", body: JSON.stringify(body) });
+    const done = await watchJob(job.id, title);
+    picSel = done && done.result ? done.result : picSel; ok = true;
+  } catch (e) { $("jobTitle").textContent = "Problem"; $("jobMsg").textContent = e.message; }
+  busy = false;
+  await openPictures(picSel);
+  if (ok) { $("jobBox").classList.add("hidden"); $("picCard").scrollIntoView({ behavior: "smooth" }); }
+  else setTimeout(() => { if (!busy) $("jobBox").classList.add("hidden"); }, 8000);
+  return ok;
+}
+$("picBtn").onclick = async () => {
+  const prompt = $("picPrompt").value.trim();
+  if (prompt.length < 2) { $("picErr").textContent = "Please type what the picture should show."; return; }
+  await picJob("api/pictures", { prompt, aspect: segValue("picAspect"), style: $("picStyle").value.trim(),
+    reference_desc: picRef ? picRef.description : "" }, "Making the picture");
+};
+$("picAgain").onclick = () => {
+  const x = PICS.find((p) => p.id === picSel); if (!x) return;
+  picJob("api/pictures", { prompt: x.prompt, aspect: x.aspect, style: x.style || "", reference_desc: x.reference_desc || "" }, "Making another picture");
+};
+$("picEditBtn").onclick = async () => {
+  const t = $("picEdit").value.trim(); if (t.length < 2 || !picSel) return;
+  if (await picJob(`api/pictures/${picSel}/edit`, { instruction: t }, "Changing the picture")) $("picEdit").value = "";
+};
+$("picDel").onclick = async () => {
+  if (!picSel || busy || !confirm("Delete this picture?")) return;
+  try { await api(`api/pictures/${picSel}`, { method: "DELETE" }); picSel = null; await openPictures(); } catch (e) { alertBox(e.message); }
+};
+$("picToVideo").onclick = async () => {
+  const x = PICS.find((p) => p.id === picSel); if (!x || busy) return;
+  const b = $("picToVideo"); b.disabled = true; b.textContent = "Looking at the picture…";
+  try {
+    const r = await api(`api/pictures/${x.id}/reference`, { method: "POST" });
+    store.del("project"); await goHome(); setHomeRef(r, picUrl(x.file)); window.scrollTo(0, 0); $("prompt").focus();
+  } catch (e) { alertBox(e.message); }
+  b.disabled = false; b.textContent = "Use in a new video";
+};
+function renderRef() {
+  const has = !!P.reference;
+  $("pRefImg").classList.toggle("hidden", !has);
+  if (has && !$("pRefImg").src.endsWith(fileUrl(P.reference))) $("pRefImg").src = fileUrl(P.reference);
+  $("pRefText").textContent = has ? "Seen as: " + P.reference_desc
+    : "Add a person, product or place to show. AI pictures will follow it.";
+  $("pRefBtn").textContent = has ? "Change picture" : "Add picture";
+  $("pRefDel").classList.toggle("hidden", !has);
+}
+
 $("renderBtn").onclick = () => runJob(`api/projects/${P.id}/render`, "Making the video");
 $("editBtn").onclick = () => {
   const t = $("editText").value.trim(); if (t.length < 2) return;
@@ -413,7 +638,7 @@ async function watchJob(id, title) {
     const j = await api(`api/jobs/${id}`);
     $("barFill").style.width = `${Math.max(3, Math.round(j.progress * 100))}%`;
     $("jobMsg").textContent = j.message;
-    if (j.status === "done") return;
+    if (j.status === "done") return j;
     if (j.status === "failed") throw new Error(j.message);
     await new Promise((r) => setTimeout(r, 2000));
   }

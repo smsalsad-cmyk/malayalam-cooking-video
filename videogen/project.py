@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from . import config
 from .compose import join_scenes, render_scene, scene_length
 from .images import generate_image, image_clip
-from .script_writer import Scene, VideoScript, edit_script, write_script
+from .script_writer import Scene, VideoScript, describe_image, edit_script, scene_plan, write_script
 from .video_clips import stock_clip
 from .voice import speak
 
@@ -54,6 +54,9 @@ class Project(BaseModel):
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     subtitles: bool = True
     style: str = ""               # extra words added to every AI picture, keeps the look the same
+    seconds: int = 10             # wanted video length
+    reference: str | None = None  # file name of the user's reference picture
+    reference_desc: str = ""      # Gemini's description of it, added to every AI picture
     seed: int = 42
     default_source: Source = "stock"
     scenes: list[SceneState] = []
@@ -84,8 +87,44 @@ class Project(BaseModel):
         return bool(self.scenes) and all(s.part and self.file(s.part).exists() for s in self.scenes)
 
 
+    def look(self) -> str:
+        """Style words plus the reference picture's description, for every AI picture."""
+        parts = [self.style.strip()]
+        if self.reference_desc.strip():
+            parts.append(f"main subject as in the reference: {self.reference_desc.strip()}")
+        return ", ".join(x for x in parts if x)
+
+
 def projects_dir() -> Path:
     return config.OUTPUT_DIR / "projects"
+
+
+def refs_dir() -> Path:
+    return config.OUTPUT_DIR / "references"
+
+
+REF_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+
+
+def _ref_ext(filename: str) -> str:
+    ext = Path(filename or "").suffix.lower()
+    return ext if ext in REF_TYPES else ".jpg"
+
+
+def save_reference(data: bytes, filename: str) -> dict:
+    """Keep a reference picture before its video exists, and describe it once with Gemini."""
+    ext = _ref_ext(filename)
+    desc = describe_image(data, REF_TYPES[ext])
+    ref_id = uuid.uuid4().hex[:16]
+    refs_dir().mkdir(parents=True, exist_ok=True)
+    (refs_dir() / f"{ref_id}{ext}").write_bytes(data)
+    return {"id": ref_id, "description": desc}
+
+
+def _find_reference(ref_id: str) -> Path | None:
+    if not ref_id or not ref_id.isalnum():
+        return None
+    return next(iter(sorted(refs_dir().glob(f"{ref_id}.*"))), None) if refs_dir().exists() else None
 
 
 def load(project_id: str) -> Project:
@@ -120,13 +159,44 @@ def _stamp() -> str:
 
 # ---- create and change ---------------------------------------------------------
 
-def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 60,
-           subtitles: bool = True, source: Source = "stock", style: str = "") -> Project:
-    script = write_script(prompt, lang, seconds)
+def create(prompt: str, lang: str = "ml", aspect: str = "9:16", seconds: int = 10,
+           subtitles: bool = True, source: Source = "stock", style: str = "",
+           reference_id: str = "", reference_desc: str = "") -> Project:
+    ref = _find_reference(reference_id)
+    if reference_id and ref is None:
+        raise ValueError("The reference picture was not found. Please choose it again.")
+    script = write_script(prompt, lang, seconds, reference_desc if ref else "")
     p = Project(id=uuid.uuid4().hex[:16], created=time.time(), prompt=prompt, title=script.title,
                 title_en=script.title_en, lang=lang, aspect=aspect, subtitles=subtitles, style=style,
-                seed=random.randint(1, 999_999), default_source=source,
+                seconds=seconds, seed=random.randint(1, 999_999), default_source=source,
                 scenes=[SceneState(**s.model_dump(), source=source) for s in script.scenes])
+    if ref:
+        p.dir.mkdir(parents=True, exist_ok=True)
+        name = f"reference_{_stamp()}{ref.suffix}"
+        ref.replace(p.dir / name)
+        p.reference, p.reference_desc = name, reference_desc.strip()[:600]
+    p.save()
+    return p
+
+
+def set_reference(p: Project, data: bytes | None, filename: str = "") -> Project:
+    """Add, change (data) or remove (None) the video's reference picture.
+
+    AI pictures are made again with it; the user's own photos are kept."""
+    if data is None:
+        p.reference, p.reference_desc = None, ""
+    else:
+        ext = _ref_ext(filename)
+        desc = describe_image(data, REF_TYPES[ext])
+        p.dir.mkdir(parents=True, exist_ok=True)
+        name = f"reference_{_stamp()}{ext}"
+        (p.dir / name).write_bytes(data)
+        p.reference, p.reference_desc = name, desc
+    for s in p.scenes:
+        if s.source == "image":
+            s.image = s.clip = s.part = None
+    p.final = None
+    p.version += 1
     p.save()
     return p
 
@@ -173,7 +243,7 @@ def make_image(p: Project, i: int) -> Project:
     """Make (or make again) the AI picture for one scene."""
     s = p.scenes[i]
     seed = p.seed + i * 7 + random.randint(0, 9999) if s.image else p.seed + i * 7
-    out = generate_image(s.visual_prompt, p.aspect, p.dir / f"img_{i:02}_{_stamp()}.jpg", seed, p.style)
+    out = generate_image(s.visual_prompt, p.aspect, p.dir / f"img_{i:02}_{_stamp()}.jpg", seed, p.look())
     s.image, s.source = out.name, "image"
     s.clip = s.part = s.error = None
     p.final = None
@@ -199,7 +269,7 @@ def set_photo(p: Project, i: int, data: bytes, filename: str) -> Project:
 
 def apply_edit(p: Project, instruction: str) -> Project:
     """Change the video with a new prompt. Scenes that stay the same keep their finished files."""
-    new = edit_script(p.script(), instruction, p.lang)
+    new = edit_script(p.script(), instruction, p.lang, scene_plan(p.seconds)[1])
     old = list(p.scenes)
     used: set[int] = set()
     scenes: list[SceneState] = []

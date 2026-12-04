@@ -80,3 +80,22 @@ def test_photo_source_needs_a_photo():
     p = project.create("x", "en", "9:16", 30, True, "stock")
     with pytest.raises(ValueError):
         project.update_scene(p, 0, source="photo")
+
+
+def test_scene_plan_for_short_videos():
+    from videogen.script_writer import scene_plan
+    assert scene_plan(1) == (1, 1)
+    assert scene_plan(5) == (1, 5)
+    assert scene_plan(10) == (2, 5)
+    assert scene_plan(20) == (3, 7)
+
+
+def test_reference_description_goes_into_every_ai_picture(monkeypatch):
+    seen = []
+    monkeypatch.setattr(project, "generate_image",
+                        lambda prompt, aspect, out, seed, style: seen.append(style) or out)
+    ref = project.save_reference(b"fake-image", "me.jpg")
+    p = project.create("x", "en", "9:16", 12, True, "image", "cartoon", ref["id"], ref["description"])
+    assert p.reference and (p.dir / p.reference).exists()
+    project.make_image(p, 0)
+    assert "cartoon" in seen[0] and ref["description"] in seen[0]

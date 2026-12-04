@@ -52,8 +52,8 @@ Write the video as a list of scenes.
 """ + SCENE_RULES + """
 
 The first scene grabs attention and says what the video is about. The last scene ends with
-a short friendly closing line.
-Write about {n_scenes} scenes."""
+a short friendly closing line (with only one scene, do both in that scene).
+The whole video is about {total_seconds} seconds long. Write exactly {n_scenes} scene(s)."""
 
 EDIT_PROMPT = """You edit an existing short video script. You receive the current script as JSON
 and the user's change request (in Malayalam or English).
@@ -66,27 +66,112 @@ Return the complete updated script in the same format.
 """ + SCENE_RULES
 
 
+def scene_plan(target_seconds: int) -> tuple[int, int]:
+    """(number of scenes, seconds per scene) for a video of target_seconds (about 6 s a scene)."""
+    target_seconds = max(1, int(target_seconds))
+    n_scenes = max(1, round(target_seconds / 6))
+    return n_scenes, max(1, round(target_seconds / n_scenes))
+
+
+REFERENCE_NOTE = """
+
+Reference image from the user. Keep this main subject and look in every scene where it fits,
+and describe it the same way in every visual_prompt: {reference}"""
+
+
 def write_script(
     user_prompt: str,
     narration_lang: str = "ml",
-    target_seconds: int = 60,
-    scene_seconds: int = 7,
+    target_seconds: int = 10,
+    reference: str = "",
 ) -> VideoScript:
     """Ask Gemini for a structured video script."""
     if narration_lang not in LANG_NAMES:
         raise ValueError(f"narration_lang must be one of {list(LANG_NAMES)}")
+    n_scenes, scene_seconds = scene_plan(target_seconds)
     if config.mock_mode():
-        return _mock_script(narration_lang)
+        return _mock_script(narration_lang, n_scenes)
 
-    n_scenes = max(3, round(target_seconds / scene_seconds))
     system = SYSTEM_PROMPT.format(
-        lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes
+        lang=LANG_NAMES[narration_lang], scene_seconds=scene_seconds, n_scenes=n_scenes,
+        total_seconds=target_seconds,
     )
+    if reference.strip():
+        system += REFERENCE_NOTE.format(reference=reference.strip())
     return _gemini(user_prompt, system)
 
 
+DESCRIBE_PROMPT = """Describe this reference picture so an AI image generator can draw the same
+main subject again in new scenes. In English, at most 60 words: what the main subject is (person,
+product, animal, place or object), its shape, colours, clothes or materials, and the picture
+style (photo, cartoon, 3D, painting) and light. No opinions, no text that is written in the picture."""
+
+
+def describe_image(data: bytes, mime_type: str = "image/jpeg") -> str:
+    """Gemini (free tier) looks at a reference picture and describes it in a few words."""
+    if config.mock_mode():
+        return "a test pattern with coloured bars, flat graphic style"
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client()
+    try:
+        response = client.models.generate_content(
+            model=config.GEMINI_MODEL,
+            contents=[types.Part.from_bytes(data=data, mime_type=mime_type), DESCRIBE_PROMPT],
+        )
+    except Exception as e:
+        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            raise RuntimeError("Gemini free limit reached. Please wait a minute and try again.") from e
+        raise
+    text = " ".join((response.text or "").split())
+    if not text:
+        raise RuntimeError("Gemini could not describe this picture. Please try another one.")
+    return text[:600]
+
+
+PICTURE_PROMPT = """You write prompts for an AI image generator (Flux). The user's idea may be in
+Malayalam or English. Reply with only the prompt: one English paragraph of at most 80 words that
+describes the picture: subject, action, place, light, camera angle and style. Never ask for text,
+letters, labels or logos in the picture."""
+
+PICTURE_EDIT = """
+
+This is a change to an existing picture. Its current prompt is:
+{previous}
+Keep everything the same except what the user asks to change, and reply with the full new prompt."""
+
+
+def picture_prompt(idea: str, reference: str = "", previous: str = "") -> str:
+    """Turn a Malayalam or English idea (or a change to a previous picture) into an English image prompt."""
+    if config.mock_mode():
+        return (f"{previous}, {idea}" if previous else idea).strip(", ")
+    from google import genai
+    from google.genai import types
+
+    system = PICTURE_PROMPT
+    if previous:
+        system += PICTURE_EDIT.format(previous=previous)
+    if reference.strip():
+        system += REFERENCE_NOTE.format(reference=reference.strip()).replace("every scene", "the picture") \
+                                                                   .replace("in every visual_prompt", "in the prompt")
+    client = genai.Client()
+    try:
+        response = client.models.generate_content(
+            model=config.GEMINI_MODEL, contents=idea,
+            config=types.GenerateContentConfig(system_instruction=system))
+    except Exception as e:
+        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            raise RuntimeError("Gemini free limit reached. Please wait a minute and try again.") from e
+        raise
+    text = " ".join((response.text or "").split()).strip('"')
+    if not text:
+        raise RuntimeError("Gemini returned an empty prompt. Please change your words and try again.")
+    return text[:900]
+
+
 def edit_script(script: VideoScript, instruction: str, narration_lang: str = "ml",
-                scene_seconds: int = 7) -> VideoScript:
+                scene_seconds: int = 6) -> VideoScript:
     """Ask Gemini to change an existing script according to the user's request."""
     if config.mock_mode():
         return _mock_edit(script, instruction)
@@ -122,7 +207,7 @@ def _gemini(contents: str, system: str) -> VideoScript:
     return VideoScript.model_validate_json(response.text)
 
 
-def _mock_script(narration_lang: str) -> VideoScript:
+def _mock_script(narration_lang: str, n_scenes: int = 4) -> VideoScript:
     """Fixed script used when MOCK_MODE=1, so the app can be tested without API keys."""
     if narration_lang == "ml":
         lines = [
@@ -149,7 +234,8 @@ def _mock_script(narration_lang: str) -> VideoScript:
     terms = ["chicken curry", "chopping onions", "cooking curry pan", "rice curry"]
     return VideoScript(
         title=title, title_en="Kerala Chicken Curry",
-        scenes=[Scene(visual_prompt=v, narration=n, search_terms=t) for v, n, t in zip(shots, lines, terms)],
+        scenes=[Scene(visual_prompt=v, narration=n, search_terms=t)
+                for v, n, t in list(zip(shots, lines, terms))[:max(1, n_scenes)]],
     )
 
 

@@ -43,7 +43,7 @@ def test_app_page_and_manifest_are_served():
 
 
 def test_scene_by_scene_edit_and_files():
-    p = client.post("/api/projects", headers=H, json={"prompt": "ചിക്കൻ കറി", "lang": "ml", "aspect": "16:9"}).json()
+    p = client.post("/api/projects", headers=H, json={"prompt": "ചിക്കൻ കറി", "lang": "ml", "aspect": "16:9", "seconds": 20}).json()
     pid = p["id"]
     assert p["aspect"] == "16:9" and p["scenes"]
 
@@ -81,3 +81,74 @@ def test_scene_by_scene_edit_and_files():
 
 def test_info_reports_no_missing_keys_in_mock_mode():
     assert client.get("/api/info").json()["missing_keys"] == []
+
+
+def test_length_is_1_to_20_seconds():
+    for bad in (0, 21, 60):
+        r = client.post("/api/projects", headers=H, json={"prompt": "tea", "seconds": bad})
+        assert r.status_code == 422
+    p = client.post("/api/projects", headers=H, json={"prompt": "tea", "seconds": 1}).json()
+    assert p["seconds"] == 1 and len(p["scenes"]) == 1
+
+
+def test_reference_picture_flow():
+    png = _png()
+    ref = client.post("/api/references", headers=H, files={"file": ("cat.png", png, "image/png")}).json()
+    assert ref["id"] and ref["description"]
+    p = client.post("/api/projects", headers=H, json={
+        "prompt": "my cat", "seconds": 12, "source": "image",
+        "reference_id": ref["id"], "reference_desc": ref["description"]}).json()
+    assert p["reference"] and p["reference_desc"] == ref["description"]
+    pid = p["id"]
+    r = client.get(f"/api/projects/{pid}/files/{p['reference']}", params={"key": "test-pass"})
+    assert r.status_code == 200 and r.content == png
+
+    # an AI picture, then a new reference: the AI picture is made again later
+    assert wait(client.post(f"/api/projects/{pid}/scenes/0/image", headers=H).json())["status"] == "done"
+    p = client.post(f"/api/projects/{pid}/reference", headers=H, files={"file": ("dog.png", png, "image/png")}).json()
+    assert p["reference"] and p["scenes"][0]["image"] is None
+    p = client.delete(f"/api/projects/{pid}/reference", headers=H).json()
+    assert p["reference"] is None and p["reference_desc"] == ""
+
+    # a used or unknown reference id is refused clearly
+    r = client.post("/api/projects", headers=H, json={"prompt": "xy", "reference_id": ref["id"]})
+    assert r.status_code == 400
+    assert client.post("/api/references", headers=H, files={"file": ("a.txt", b"hi", "text/plain")}).status_code == 400
+
+
+def _png() -> bytes:
+    import subprocess, tempfile, pathlib
+    d = pathlib.Path(tempfile.mkdtemp())
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64",
+                    "-frames:v", "1", str(d / "r.png")], check=True)
+    return (d / "r.png").read_bytes()
+
+
+def test_picture_maker_make_edit_reference_delete():
+    job = wait(client.post("/api/pictures", headers=H, json={
+        "prompt": "മഴയത്ത് ഒരു വീട്", "aspect": "9:16", "style": "watercolor", "reference_desc": "a red house"}).json())
+    assert job["status"] == "done", job["message"]
+    first = job["result"]
+    pics = client.get("/api/pictures", headers=H).json()
+    assert pics[0]["id"] == first and pics[0]["aspect"] == "9:16"
+
+    job = wait(client.post(f"/api/pictures/{first}/edit", headers=H, json={"instruction": "make it night"}).json())
+    assert job["status"] == "done", job["message"]
+    pics = client.get("/api/pictures", headers=H).json()
+    new = pics[0]
+    assert new["id"] == job["result"] and new["parent"] == first and new["edits"] == ["make it night"]
+    assert "make it night" in new["image_prompt"] and new["seed"] == pics[1]["seed"]   # same look
+    assert any(x["id"] == first for x in pics)                                         # old one kept
+
+    assert client.get(f"/api/pictures/files/{new['file']}", params={"key": "bad"}).status_code == 401
+    r = client.get(f"/api/pictures/files/{new['file']}", params={"key": "test-pass", "download": True})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/") and "attachment" in r.headers["content-disposition"]
+    assert client.get("/api/pictures/files/..%2Fpictures.json", params={"key": "test-pass"}).status_code == 404
+
+    ref = client.post(f"/api/pictures/{new['id']}/reference", headers=H).json()
+    p = client.post("/api/projects", headers=H, json={"prompt": "house", "seconds": 5,
+                    "reference_id": ref["id"], "reference_desc": ref["description"]}).json()
+    assert p["reference"]
+
+    assert client.delete(f"/api/pictures/{first}", headers=H).json()["ok"]
+    assert all(x["id"] != first for x in client.get("/api/pictures", headers=H).json())
