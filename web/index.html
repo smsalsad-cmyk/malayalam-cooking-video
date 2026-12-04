@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cooking Video Maker</title>
+<meta name="theme-color" content="#b4432b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cook Video">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fbf7f2; --card: #ffffff; --text: #2a211c; --muted: #7a6c62; --line: #eadfd4;
+    --brand: #b4432b; --brand-text: #ffffff; --soft: #f5e7dc; --ok: #2f7d4f; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17120f; --card: #221b17; --text: #f3ebe4; --muted: #b3a397; --line: #3a2f28;
+      --brand: #e0734f; --brand-text: #1a0f0a; --soft: #33251d; --ok: #6cc28d; --err: #ff8a80;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17120f; --card: #221b17; --text: #f3ebe4; --muted: #b3a397; --line: #3a2f28;
+    --brand: #e0734f; --brand-text: #1a0f0a; --soft: #33251d; --ok: #6cc28d; --err: #ff8a80;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Inter", "Noto Sans Malayalam", system-ui, sans-serif; font-size: 16px; line-height: 1.5;
+    padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+    max-width: 560px; margin: 0 auto;
+  }
+  header { display: flex; align-items: center; gap: 10px; padding: 18px 0 8px; }
+  header img { width: 36px; height: 36px; border-radius: 9px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
+  label.title { display: block; font-weight: 600; margin: 0 0 8px; }
+  textarea, input[type=password] {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .seg { display: flex; gap: 6px; background: var(--soft); padding: 4px; border-radius: 12px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
+    padding: 10px 4px; border-radius: 9px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .row { margin-top: 14px; }
+  input[type=range] { width: 100%; accent-color: var(--brand); }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font: inherit; font-weight: 700;
+    background: var(--brand); color: var(--brand-text); cursor: pointer; margin-top: 14px; text-align: center; text-decoration: none; }
+  .btn.secondary { background: var(--soft); color: var(--text); }
+  .btn:disabled { opacity: .5; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .err { color: var(--err); font-size: 14px; margin-top: 10px; }
+  .scene { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+  .scene:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  .scene .num { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+  .scene .num button { border: 0; background: none; color: var(--err); font: inherit; font-size: 13px; cursor: pointer; }
+  .scene textarea { min-height: 70px; margin-top: 6px; }
+  details { margin-top: 6px; font-size: 14px; }
+  details summary { color: var(--muted); cursor: pointer; }
+  .bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; margin: 12px 0 8px; }
+  .bar > div { height: 100%; width: 0; background: var(--brand); transition: width .5s; }
+  video { width: 100%; border-radius: 12px; background: #000; max-height: 70vh; }
+  .hidden { display: none !important; }
+  .check { display: flex; gap: 8px; align-items: center; }
+  .check input { width: 20px; height: 20px; accent-color: var(--brand); }
+  .tip { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/icon-192.png" alt="">
+  <h1>Cooking Video Maker<small>മലയാളം · English</small></h1>
+</header>
+
+<div id="mockNote" class="tip hidden">Test mode: test pictures and tones, no API cost.</div>
+
+<!-- Login -->
+<section id="login" class="card hidden">
+  <label class="title" for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="btn" id="loginBtn">Open</button>
+  <div id="loginErr" class="err"></div>
+</section>
+
+<!-- Step 1: idea -->
+<section id="create" class="hidden">
+  <div class="card">
+    <label class="title" for="prompt">What should the video show?</label>
+    <textarea id="prompt" placeholder="ഉദാ: നാടൻ ചിക്കൻ കറി ഉണ്ടാക്കുന്ന വിധം&#10;e.g. Kerala fish curry with coconut milk"></textarea>
+    <div class="row">
+      <label class="title">Voice and subtitles</label>
+      <div class="seg" data-name="lang">
+        <button data-v="ml" aria-pressed="true">മലയാളം</button>
+        <button data-v="en" aria-pressed="false">English</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="title">Format</label>
+      <div class="seg" data-name="aspect">
+        <button data-v="9:16" aria-pressed="true">Reels / Shorts</button>
+        <button data-v="16:9" aria-pressed="false">YouTube</button>
+        <button data-v="1:1" aria-pressed="false">Square</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="title" for="secs">Length: <span id="secsVal">60</span> seconds</label>
+      <input id="secs" type="range" min="20" max="120" step="10" value="60">
+    </div>
+    <div class="row check">
+      <input id="subs" type="checkbox" checked><label for="subs">Add subtitles</label>
+    </div>
+    <p class="muted" id="cost"></p>
+    <button class="btn" id="scriptBtn">1. Write script</button>
+    <div id="createErr" class="err"></div>
+  </div>
+</section>
+
+<!-- Step 2: check script -->
+<section id="review" class="hidden">
+  <div class="card">
+    <h2 id="title" style="margin:0 0 4px;font-size:20px"></h2>
+    <p class="muted" style="margin-top:0">Check each line. You can change the words before making the video.</p>
+    <div id="scenes"></div>
+    <button class="btn" id="videoBtn">2. Make video</button>
+    <button class="btn secondary" id="backBtn">Back</button>
+    <div id="reviewErr" class="err"></div>
+  </div>
+</section>
+
+<!-- Step 3: progress -->
+<section id="working" class="hidden">
+  <div class="card">
+    <label class="title">Making your video…</label>
+    <div class="bar"><div id="barFill"></div></div>
+    <p class="muted" id="status">Starting</p>
+    <p class="muted">This takes a few minutes. You can lock the phone; come back to this app later.</p>
+  </div>
+</section>
+
+<!-- Step 4: result -->
+<section id="result" class="hidden">
+  <div class="card">
+    <video id="player" controls playsinline></video>
+    <a class="btn" id="dl" download="cooking-video.mp4">Download video</a>
+    <button class="btn secondary" id="shareBtn">Share</button>
+    <a class="btn secondary" id="srt" download="cooking-video.srt">Download subtitles (.srt)</a>
+    <button class="btn secondary" id="newBtn">Make another video</button>
+    <p class="muted inApp hidden" style="text-align:center">Videos are saved in your phone's Movies folder.</p>
+  </div>
+</section>
+
+<p class="muted inApp hidden" style="text-align:center;margin-top:24px">
+  <a href="#" id="changeServer" style="color:var(--muted)">Change server address</a>
+</p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+let password = store.get("pw") || "";
+let script = null;
+let lastLang = "ml";
+const inApp = /CookVideoApp/.test(navigator.userAgent) && window.CookVideoApp;
+if (inApp) {
+  document.querySelectorAll(".inApp").forEach((e) => e.classList.remove("hidden"));
+  $("changeServer").onclick = (e) => { e.preventDefault(); window.CookVideoApp.changeServer(); };
+}
+
+function show(id) {
+  for (const s of ["login", "create", "review", "working", "result"]) $(s).classList.toggle("hidden", s !== id);
+  window.scrollTo(0, 0);
+}
+function segValue(name) {
+  return document.querySelector(`.seg[data-name="${name}"] [aria-pressed="true"]`).dataset.v;
+}
+document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+}));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts, headers: { "Content-Type": "application/json", "X-App-Password": password, ...(opts.headers || {}) },
+  });
+  if (res.status === 401) { store.del("pw"); password = ""; show("login"); throw new Error("Please enter the password."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Server error ${res.status}`);
+  return data;
+}
+
+async function updateCost() {
+  const s = +$("secs").value; $("secsVal").textContent = s;
+  try { const d = await (await fetch(`api/estimate?seconds=${s}`)).json(); $("cost").textContent = `Estimated cost: about $${d.usd.toFixed(2)}`; } catch {}
+}
+$("secs").addEventListener("input", updateCost);
+
+$("loginBtn").onclick = async () => {
+  password = $("pw").value; $("loginErr").textContent = "";
+  try { await api("api/login", { method: "POST" }); store.set("pw", password); start(); }
+  catch (e) { $("loginErr").textContent = "Wrong password."; }
+};
+
+$("scriptBtn").onclick = async () => {
+  const prompt = $("prompt").value.trim(); $("createErr").textContent = "";
+  if (prompt.length < 2) { $("createErr").textContent = "Please type what the video should show."; return; }
+  const btn = $("scriptBtn"); btn.disabled = true; btn.textContent = "Writing script…";
+  lastLang = segValue("lang");
+  try {
+    script = await api("api/script", { method: "POST", body: JSON.stringify({ prompt, lang: lastLang, seconds: +$("secs").value }) });
+    renderScript(); show("review");
+  } catch (e) { $("createErr").textContent = e.message; }
+  btn.disabled = false; btn.textContent = "1. Write script";
+};
+
+function renderScript() {
+  $("title").textContent = script.title;
+  const box = $("scenes"); box.innerHTML = "";
+  script.scenes.forEach((sc, i) => {
+    const d = document.createElement("div"); d.className = "scene";
+    d.innerHTML = `<div class="num"><span>Scene ${i + 1}</span><button type="button">Remove</button></div>
+      <textarea class="narr"></textarea>
+      <details><summary>Picture description (English)</summary><textarea class="vis"></textarea></details>`;
+    d.querySelector(".narr").value = sc.narration;
+    d.querySelector(".vis").value = sc.visual_prompt;
+    d.querySelector(".num button").onclick = () => { readScript(); script.scenes.splice(i, 1); renderScript(); };
+    box.appendChild(d);
+  });
+}
+function readScript() {
+  const items = [...document.querySelectorAll("#scenes .scene")];
+  script.scenes = items.map((d) => ({ narration: d.querySelector(".narr").value.trim(), visual_prompt: d.querySelector(".vis").value.trim() }))
+    .filter((s) => s.narration && s.visual_prompt);
+}
+$("backBtn").onclick = () => show("create");
+
+$("videoBtn").onclick = async () => {
+  readScript(); $("reviewErr").textContent = "";
+  if (!script.scenes.length) { $("reviewErr").textContent = "The script needs at least one scene."; return; }
+  try {
+    const job = await api("api/videos", { method: "POST", body: JSON.stringify({
+      script, lang: lastLang, aspect: segValue("aspect"), subtitles: $("subs").checked }) });
+    store.set("job", job.id); watch(job.id);
+  } catch (e) { $("reviewErr").textContent = e.message; }
+};
+
+async function watch(id) {
+  show("working");
+  while (true) {
+    let job;
+    try { job = await api(`api/videos/${id}`); }
+    catch (e) { $("status").textContent = e.message; store.del("job"); setTimeout(() => show("create"), 3000); return; }
+    $("barFill").style.width = `${Math.round(job.progress * 100)}%`;
+    $("status").textContent = job.message;
+    if (job.status === "done") { store.del("job"); showResult(id); return; }
+    if (job.status === "failed") { store.del("job"); $("reviewErr").textContent = job.message; show("review"); return; }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+function showResult(id) {
+  const base = `api/videos/${id}/file?key=${encodeURIComponent(password)}`;
+  $("player").src = base; $("dl").href = base; $("srt").href = `${base}&kind=srt`;
+  $("srt").classList.toggle("hidden", !$("subs").checked);
+  $("shareBtn").classList.toggle("hidden", !!inApp || !navigator.canShare);
+  $("shareBtn").onclick = async () => {
+    try {
+      const blob = await (await fetch(base)).blob();
+      const file = new File([blob], "cooking-video.mp4", { type: "video/mp4" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: script?.title || "Cooking video" });
+      else alert("Sharing is not supported here. Please use Download.");
+    } catch {}
+  };
+  show("result");
+}
+$("newBtn").onclick = () => { $("prompt").value = ""; show("create"); };
+
+async function start() {
+  try {
+    const info = await (await fetch("api/info")).json();
+    $("mockNote").classList.toggle("hidden", !info.mock);
+  } catch {}
+  updateCost();
+  const job = store.get("job");
+  if (job) watch(job); else show("create");
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (password) api("api/login", { method: "POST" }).then(start).catch(() => show("login")); else show("login");
+</script>
+</body>
+</html>

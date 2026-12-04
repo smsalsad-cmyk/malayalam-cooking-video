@@ -8,7 +8,7 @@ AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels
 | Step | What happens | Service |
 |---|---|---|
 | 1. Script | Reads your idea (Malayalam or English) and writes the recipe scene by scene. Scene descriptions are in English for the video AI, narration is in your language. | Claude (Anthropic) |
-| 2. Check | You see the script on the page and can edit any line before spending money on video. | — |
+| 2. Check | You see the script in the app and can edit any line before spending money on video. | — |
 | 3. Voice | Speaks each scene's narration in Malayalam or English. | Sarvam (Bulbul) |
 | 4. Clips | Makes one AI video clip per scene, as long as its narration. | Fal.ai (Kling 3.0) |
 | 5. Final video | Joins clips + voice, burns in subtitles (Noto Sans Malayalam font), saves MP4 and an `.srt` file. | ffmpeg (free) |
@@ -21,7 +21,15 @@ AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels
 - To try a cheaper or better video model, set `FAL_VIDEO_MODEL` in `.env` (any Fal text-to-video
   model that takes `prompt`, `duration`, `aspect_ratio`), and set `VIDEO_PRICE_PER_SECOND`.
 
-## Setup (one time)
+## The parts
+
+- **Android app (APK)** in `android/`: install it on your phone. It opens the server and saves finished videos to the phone's **Movies** folder.
+- **Server** (`server.py`): does the AI work and keeps your API keys secret. The phone app asks for a **password** (`APP_PASSWORD`), so nobody else can spend your money.
+- The same app also works in any phone browser at the server address.
+
+## Step 1: start the server
+
+**Option A, on your own PC (free).** The phone must be on the same Wi-Fi as the PC, and the PC must stay on.
 
 1. Install **Python 3.11 or newer** and **ffmpeg** (Windows: `winget install ffmpeg`, Mac: `brew install ffmpeg`).
 2. In this folder:
@@ -30,22 +38,27 @@ AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels
    # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
    pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and paste your 3 API keys:
-   - `ANTHROPIC_API_KEY` from https://platform.claude.com
-   - `FAL_KEY` from https://fal.ai/dashboard/keys
-   - `SARVAM_API_KEY` from https://dashboard.sarvam.ai
+3. Copy `.env.example` to `.env`, paste your 3 API keys and choose an `APP_PASSWORD`.
+4. Double-click `start-server.bat` (Windows) or run `./start-server.sh` (Mac). It shows the address to type in the phone, for example `http://192.168.1.20:8000`.
+   If Windows asks about the firewall, allow **Private networks**.
 
-## Use
+**Option B, in the cloud (works anywhere, about $7 to $25 a month).** Deploy this repo with the `Dockerfile` on Render, Railway or Fly.io, and set the same values as `.env` (keys and `APP_PASSWORD`) in its settings. Choose a plan with at least 1 GB memory. Use the https address it gives you.
 
-```bash
-streamlit run app.py
-```
+## Step 2: install the app on your Android phone
 
-The page opens in your browser. Type the idea, press **1. Write script**, check the lines,
-then press **2. Make video**. A 60-second video takes a few minutes. Videos are saved in `output/`.
+1. Open the repo's **Releases** page on the phone and download `CookVideo.apk`
+   (each change also builds the APK under **Actions → Build Android APK → Artifacts**).
+2. Open the file. If Android asks, allow **Install unknown apps** for your browser or Files app.
+3. Open **Cook Video**, type the server address, then the password.
+
+## Step 3: make a video
+
+Type the idea, press **1. Write script**, check the lines, then press **2. Make video**.
+A 60-second video takes a few minutes. Press **Download video**: it goes to the Movies folder,
+ready to share on WhatsApp, Instagram or YouTube.
 
 **Test without keys and without cost:** set `MOCK_MODE=1` in `.env`. The app then uses test
-pictures and tones, so you can check that everything works on your computer.
+pictures and tones, so you can check everything works first.
 
 ## Tips
 

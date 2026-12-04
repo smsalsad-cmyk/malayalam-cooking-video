@@ -1,0 +1,7 @@
+.env
+output/
+android/
+tests/
+.git/
+.venv/
+__pycache__/
