@@ -118,7 +118,7 @@
 <section id="home" class="hidden">
   <div class="card">
     <label class="title" for="prompt">What is your video about?</label>
-    <textarea id="prompt" maxlength="20000" placeholder="ഉദാ: മൂന്നാറിലേക്ക് ഒരു യാത്ര&#10;e.g. 5 tips to save money, or Kerala fish curry recipe"></textarea>
+    <textarea id="prompt" maxlength="10000" placeholder="ഉദാ: മൂന്നാറിലേക്ക് ഒരു യാത്ര&#10;e.g. 5 tips to save money, or Kerala fish curry recipe"></textarea>
     <div class="row">
       <label class="title">Pictures</label>
       <div class="seg" data-name="source">
@@ -179,7 +179,7 @@
 <section id="pics" class="hidden">
   <div class="card">
     <label class="title" for="picPrompt">What should the picture show?</label>
-    <textarea id="picPrompt" maxlength="20000" placeholder="ഉദാ: മഴയത്ത് ഒരു കേരള വീട്&#10;e.g. a cup of chai on a rainy window, cozy light"></textarea>
+    <textarea id="picPrompt" maxlength="10000" placeholder="ഉദാ: മഴയത്ത് ഒരു കേരള വീട്&#10;e.g. a cup of chai on a rainy window, cozy light"></textarea>
     <div class="row">
       <label class="title">Aspect ratio</label>
       <div class="seg" data-name="picAspect">
@@ -221,7 +221,7 @@
     </div>
     <div class="row">
       <label class="title" for="picEdit">Change this picture with a prompt</label>
-      <textarea id="picEdit" maxlength="20000" style="min-height:70px" placeholder="e.g. make it night time, add a cat on the table"></textarea>
+      <textarea id="picEdit" maxlength="10000" style="min-height:70px" placeholder="e.g. make it night time, add a cat on the table"></textarea>
       <button class="btn small" id="picEditBtn" type="button">Apply change</button>
     </div>
   </div>
@@ -267,7 +267,7 @@
     <button class="btn" id="renderBtn">Make all scenes and join</button>
     <div class="row">
       <label class="title" for="editText">Change the video with a prompt</label>
-      <textarea id="editText" maxlength="20000" style="min-height:70px" placeholder="e.g. make the ending funnier, add a scene about prices, use English for scene 2"></textarea>
+      <textarea id="editText" maxlength="10000" style="min-height:70px" placeholder="e.g. make the ending funnier, add a scene about prices, use English for scene 2"></textarea>
       <button class="btn secondary" id="editBtn">Apply change</button>
       <p class="muted" style="margin:6px 0 0">Only the scenes that change are made again.</p>
     </div>
@@ -333,12 +333,12 @@ $("tabs").addEventListener("click", (e) => {
 document.querySelectorAll("#home .seg").forEach((s) => bindSeg(s, () => {
   $("styleRow").style.display = segValue("source") === "image" ? "" : "none";
 }));
-// Long prompts are fine (up to 20000 letters); show how much is used.
+// Long prompts are fine (up to 10000 letters); show how much is used.
 for (const id of ["prompt", "picPrompt", "editText", "picEdit"]) {
   const box = $(id), c = document.createElement("div");
   c.className = "muted"; c.style.cssText = "font-size:12px;text-align:right;margin-top:4px";
   box.after(c);
-  const upd = () => { c.textContent = box.value.length > 500 ? `${box.value.length} / 20000` : ""; };
+  const upd = () => { c.textContent = box.value.length > 500 ? `${box.value.length} / 10000` : ""; };
   box.addEventListener("input", upd); upd();
 }
 $("secs").addEventListener("input", () => { $("secsVal").textContent = $("secs").value; });

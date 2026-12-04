@@ -120,7 +120,7 @@ def _check_keys() -> None:
 # ---- API --------------------------------------------------------------------
 
 class NewProject(BaseModel):
-    prompt: str = Field(min_length=2, max_length=20000)
+    prompt: str = Field(min_length=2, max_length=10000)
     lang: Literal["ml", "en"] = "ml"
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     seconds: int = Field(default=10, ge=1, le=20)
@@ -139,7 +139,7 @@ class SceneUpdate(BaseModel):
 
 
 class EditRequest(BaseModel):
-    instruction: str = Field(min_length=2, max_length=20000)
+    instruction: str = Field(min_length=2, max_length=10000)
 
 
 @app.get("/api/info")
@@ -323,7 +323,7 @@ def project_file(pid: str, name: str, key: str = Query(...), download: bool = Fa
 # ---- picture maker (on its own, not part of a video) ------------------------------
 
 class PictureRequest(BaseModel):
-    prompt: str = Field(min_length=2, max_length=20000)
+    prompt: str = Field(min_length=2, max_length=10000)
     aspect: Literal["9:16", "16:9", "1:1"] = "1:1"
     style: str = Field(default="", max_length=300)
     reference_desc: str = Field(default="", max_length=600)
