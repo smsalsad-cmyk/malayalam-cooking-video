@@ -29,18 +29,19 @@ AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels
 
 ## Step 1: start the server
 
-**Option A, on your own PC (free).** The phone must be on the same Wi-Fi as the PC, and the PC must stay on.
+**Option A, on your own Windows PC (free).** The phone must be on the same Wi-Fi as the PC, and the PC must stay on.
 
-1. Install **Python 3.11 or newer** and **ffmpeg** (Windows: `winget install ffmpeg`, Mac: `brew install ffmpeg`).
-2. In this folder:
-   ```bash
-   python -m venv .venv
-   # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-3. Copy `.env.example` to `.env`, paste your 3 API keys and choose an `APP_PASSWORD`.
-4. Double-click `start-server.bat` (Windows) or run `./start-server.sh` (Mac). It shows the address to type in the phone, for example `http://192.168.1.20:8000`.
+1. Unzip this project to a folder, for example `C:\CookVideo`.
+2. Double-click **`start-server.bat`** in that folder. It checks everything:
+   - If **Python** is missing, it tells you to run `winget install Python.Python.3.12` in PowerShell.
+   - If **ffmpeg** is missing, it tells you to run `winget install Gyan.FFmpeg`.
+   - The first time, it installs the packages and opens the `.env` settings file in Notepad.
+     Paste your 3 API keys, choose an `APP_PASSWORD`, save and close.
+3. It then shows the address to type in the phone app, for example `http://192.168.1.20:8000`.
+   On the PC itself, open `http://localhost:8000`. Keep the window open while you use the app.
    If Windows asks about the firewall, allow **Private networks**.
+
+Mac/Linux: install Python and ffmpeg, then run `./start-server.sh` (see the commands inside it).
 
 **Option B, in the cloud (works anywhere, about $7 to $25 a month).** Deploy this repo with the `Dockerfile` on Render, Railway or Fly.io, and set the same values as `.env` (keys and `APP_PASSWORD`) in its settings. Choose a plan with at least 1 GB memory. Use the https address it gives you.
 
