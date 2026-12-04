@@ -3,23 +3,26 @@
 Type a cooking idea in **Malayalam or English**. The app makes a finished cooking video with
 AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels, Shorts or YouTube.
 
-## How it works
+## Two video types
 
-| Step | What happens | Service |
+| | **Free** (default) | **Best** (paid) |
 |---|---|---|
-| 1. Script | Reads your idea (Malayalam or English) and writes the recipe scene by scene. Scene descriptions are in English for the video AI, narration is in your language. | Claude (Anthropic) |
-| 2. Check | You see the script in the app and can edit any line before spending money on video. | — |
-| 3. Voice | Speaks each scene's narration in Malayalam or English. | Sarvam (Bulbul) |
-| 4. Clips | Makes one AI video clip per scene, as long as its narration. | Fal.ai (Kling 3.0) |
-| 5. Final video | Joins clips + voice, burns in subtitles (Noto Sans Malayalam font), saves MP4 and an `.srt` file. | ffmpeg (free) |
+| Script (reads Malayalam or English) | Google Gemini free tier | Claude |
+| Voice | Microsoft Edge voices (Malayalam: Sobhana / Midhun), free, no key | Sarvam Bulbul |
+| Video clips | **Real stock cooking videos** from Pexels, free | AI video made for each scene (Kling 3.0) |
+| Cost | **$0** | about $5 per 60 seconds |
+| Keys needed | `GEMINI_API_KEY`, `PEXELS_API_KEY` (both free, no card) | `ANTHROPIC_API_KEY`, `FAL_KEY`, `SARVAM_API_KEY` |
 
-## Cost (December 2026 prices, please check before use)
+Honest limits of Free mode:
+- Stock videos show real cooking (onions frying, curry in a pan, rice on a plate), but **not always your
+  exact dish**. You can change each scene's words on the script screen.
+- Gemini free tier has daily limits (Google decides them; a few videos per day is fine) and Google may
+  use free-tier prompts to improve its products.
+- Pexels: 200 searches per hour. Videos are free to use; the app shows "Stock videos provided by Pexels".
+- The free voice uses Microsoft Edge's online voice service, which has no official guarantee.
 
-- Video clips: Kling 3.0 Standard on Fal.ai, about **$0.084 per second** (no audio).
-- Script and voice: a few cents per video.
-- **About $5 for a 60-second video, about $2.60 for 30 seconds.**
-- To try a cheaper or better video model, set `FAL_VIDEO_MODEL` in `.env` (any Fal text-to-video
-  model that takes `prompt`, `duration`, `aspect_ratio`), and set `VIDEO_PRICE_PER_SECOND`.
+In both modes you check and edit the script first, and the final video gets burned-in Malayalam
+or English subtitles (Noto Sans Malayalam font) plus an `.srt` caption file.
 
 ## The parts
 
@@ -36,7 +39,7 @@ AI video clips, a Malayalam or English voiceover, and subtitles. Ready for Reels
    - If **Python** is missing, it tells you to run `winget install Python.Python.3.12` in PowerShell.
    - If **ffmpeg** is missing, it tells you to run `winget install Gyan.FFmpeg`.
    - The first time, it installs the packages and opens the `.env` settings file in Notepad.
-     Paste your 3 API keys, choose an `APP_PASSWORD`, save and close.
+     For **Free** mode paste `GEMINI_API_KEY` and `PEXELS_API_KEY` (links are in the file), choose an `APP_PASSWORD`, save and close.
 3. It then shows the address to type in the phone app, for example `http://192.168.1.20:8000`.
    On the PC itself, open `http://localhost:8000`. Keep the window open while you use the app.
    If Windows asks about the firewall, allow **Private networks**.
