@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         if (serverUrl == null) {
             showSetup(null);
         } else {
-            showWeb();
+            showChecking();   // quick check first, so a wrong address never means a long blank screen
         }
     }
 
@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
 
     private void showSetup(String error) {
         stopWaiting();
+        waitHandler.removeCallbacks(loadTimeout);
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -132,9 +133,14 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Please type a valid address", Toast.LENGTH_SHORT).show();
                 return;
             }
-            serverUrl = url;
-            prefs().edit().putString(KEY_SERVER, url).apply();
-            showWeb();
+            connect.setEnabled(false);
+            connect.setText("Checking " + url + " …");
+            probe(url, up -> {
+                serverUrl = url;
+                prefs().edit().putString(KEY_SERVER, url).apply();
+                if (up) showWeb();
+                else showSetup("Could not reach " + url + " (tried for 4 seconds).\n\n" + TIPS);
+            });
         };
         connect.setOnClickListener(v -> go.run());
         input.setOnEditorActionListener((v, actionId, event) -> {
@@ -156,6 +162,62 @@ public class MainActivity extends Activity {
         return URLUtil.isValidUrl(url) ? url : null;
     }
 
+    static final String TIPS = "Check:\n"
+            + "• start-server.bat is running on the PC\n"
+            + "• the phone and PC are on the same Wi-Fi\n"
+            + "• use the 192.168… address the server window shows (not 172.…, that one is only for WSA on the PC)\n"
+            + "• when Windows asks about the firewall, allow Private networks";
+
+    /** Ask the server if it is on, with short timeouts. The answer comes back on the main thread. */
+    private void probe(String url, java.util.function.Consumer<Boolean> done) {
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                java.net.HttpURLConnection c =
+                        (java.net.HttpURLConnection) new java.net.URL(url + "/api/info").openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                ok = c.getResponseCode() == 200;
+                c.disconnect();
+            } catch (Exception ignored) {
+            }
+            final boolean up = ok;
+            runOnUiThread(() -> done.accept(up));
+        }).start();
+    }
+
+    private void showChecking() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(48), dp(24), dp(24));
+        box.setBackgroundColor(Color.parseColor("#0D1022"));
+        TextView title = new TextView(this);
+        title.setText("UltraVideo");
+        title.setTextSize(24);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(Color.parseColor("#EEF0FB"));
+        box.addView(title);
+        TextView msg = new TextView(this);
+        msg.setText("Connecting to " + serverUrl + " …");
+        msg.setTextSize(15);
+        msg.setTextColor(Color.parseColor("#9BA2C4"));
+        msg.setPadding(0, dp(12), 0, dp(16));
+        box.addView(msg);
+        Button change = new Button(this);
+        change.setText("Change address");
+        change.setTextColor(Color.parseColor("#EEF0FB"));
+        change.setBackgroundColor(Color.parseColor("#212646"));
+        box.addView(change, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        final boolean[] left = {false};
+        change.setOnClickListener(v -> { left[0] = true; showSetup(null); });
+        setContentView(box);
+        final String url = serverUrl;
+        probe(url, up -> {
+            if (left[0] || !url.equals(serverUrl)) return;
+            if (up) showWeb(); else showWaiting();
+        });
+    }
+
     // ---- Screen 1b: saved address, server not reachable yet --------------------
     // The address is kept. The app checks every few seconds and opens by itself
     // as soon as the server on the PC is running.
@@ -170,6 +232,7 @@ public class MainActivity extends Activity {
 
     private void showWaiting() {
         stopWaiting();
+        waitHandler.removeCallbacks(loadTimeout);
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -188,8 +251,7 @@ public class MainActivity extends Activity {
 
         TextView msg = new TextView(this);
         msg.setText("Waiting for the server at\n" + serverUrl + "\n\n"
-                + "Start start-server.bat on your PC. The app opens by itself when the server is on.\n"
-                + "The phone must be on the same Wi-Fi.");
+                + "The app opens by itself when the server answers.\n\n" + TIPS);
         msg.setTextSize(15);
         msg.setTextColor(Color.parseColor("#9BA2C4"));
         msg.setPadding(0, dp(12), 0, dp(16));
@@ -209,7 +271,10 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(12);
         box.addView(change, lp);
 
-        retry.setOnClickListener(v -> checkServer());
+        retry.setOnClickListener(v -> {
+            Toast.makeText(this, "Checking…", Toast.LENGTH_SHORT).show();
+            checkServer();
+        });
         change.setOnClickListener(v -> showSetup(null));
         setContentView(box);
 
@@ -219,29 +284,22 @@ public class MainActivity extends Activity {
 
     private void checkServer() {
         final String url = serverUrl;
-        new Thread(() -> {
-            boolean ok = false;
-            try {
-                java.net.HttpURLConnection c =
-                        (java.net.HttpURLConnection) new java.net.URL(url + "/api/info").openConnection();
-                c.setConnectTimeout(3000);
-                c.setReadTimeout(3000);
-                ok = c.getResponseCode() == 200;
-                c.disconnect();
-            } catch (Exception ignored) {
+        if (waitCheck != null) waitHandler.removeCallbacks(waitCheck);
+        probe(url, up -> {
+            if (waitCheck == null || !url.equals(serverUrl)) return;   // user left this screen
+            if (up) {
+                stopWaiting();
+                showWeb();
+            } else {
+                waitHandler.postDelayed(waitCheck, 5000);
             }
-            final boolean up = ok;
-            runOnUiThread(() -> {
-                if (waitCheck == null || !url.equals(serverUrl)) return;   // user left this screen
-                if (up) {
-                    stopWaiting();
-                    showWeb();
-                } else {
-                    waitHandler.postDelayed(waitCheck, 5000);
-                }
-            });
-        }).start();
+        });
     }
+
+    // If the page has not loaded after 25 seconds, stop waiting and show the help screen.
+    private final Runnable loadTimeout = () -> {
+        if (webView != null && webView.getProgress() < 100) showWaiting();
+    };
 
     // ---- Screen 2: the app from the server ------------------------------------
 
@@ -266,6 +324,11 @@ public class MainActivity extends Activity {
                 if (uri.getHost() != null && uri.getHost().equals(server.getHost())) return false;
                 startActivity(new Intent(Intent.ACTION_VIEW, uri)); // outside links open in browser
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                waitHandler.removeCallbacks(loadTimeout);
             }
 
             @Override
@@ -301,6 +364,8 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl(serverUrl + "/");
+        waitHandler.removeCallbacks(loadTimeout);
+        waitHandler.postDelayed(loadTimeout, 25000);
     }
 
     private void download(String url, String contentDisposition, String mimeType) {
