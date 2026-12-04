@@ -39,7 +39,8 @@ android {
             minifyEnabled false
             // Fixed key when the password secret is set; otherwise a random debug key
             // (then each new APK needs the old app uninstalled first).
-            signingConfig (System.getenv("ANDROID_KEYSTORE_PASSWORD") && file("ultravideo.p12").exists()) ? signingConfigs.sideload : signingConfigs.debug
+            def fixedKey = System.getenv("ANDROID_KEYSTORE_PASSWORD") && file("ultravideo.p12").exists()
+            signingConfig = fixedKey ? signingConfigs.sideload : signingConfigs.debug
         }
     }
 
